@@ -63,7 +63,8 @@ public static class SyncEngine
     static string Describe(Entry? e) => e == null ? "Deleted" :
         string.Join(" · ", new[] { $"{e.Date:MMM d, yyyy} {e.Time:HH:mm}", e.Label,
             e.Weight is double w ? $"{w:g} kg" : null, e.Calories is int c ? $"{c} kcal" : null,
-            e.Activity is int a ? $"{a} active kcal" : null }.Where(x => !string.IsNullOrEmpty(x)));
+            e.DurationMinutes is int minutes ? $"{minutes} min · {e.TotalBurned} kcal total" : null,
+            e.Activity is int a ? $"{a} extra kcal" : null }.Where(x => !string.IsNullOrEmpty(x)));
 
     // The browser is the coordinator. Choices are valid only for the two versions shown.
     public static MergeResult Merge(Plan? baseline, Plan? computer, Plan? phone, DateOnly today,

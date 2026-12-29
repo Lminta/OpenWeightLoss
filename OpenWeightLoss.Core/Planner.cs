@@ -76,6 +76,18 @@ public static class Planner
         return new() { Goal = g, Entries = [new(g.Start, g.Weight, null)] };
     }
 
+    public static Entry AdjustActivity(Plan plan, Entry entry, int total, int minutes)
+    {
+        if (minutes is < 1 or > 1440 || total is < 0 or > 20000)
+            throw new ArgumentException("Enter 1–1,440 minutes and 0–20,000 kcal.");
+        var kg = entry.Weight ?? plan.Entries
+            .Where(e => e.Id != entry.Id && e.Weight.HasValue &&
+                (e.Date < entry.Date || e.Date == entry.Date && e.Time <= entry.Time))
+            .MaxBy(e => (e.Date, e.Time))?.Weight ?? plan.Goal.Weight;
+        var usual = Rounded(Maintenance(plan.Goal, kg) * minutes / 1440);
+        return entry with { Activity = Math.Max(0, total - usual), TotalBurned = total, DurationMinutes = minutes };
+    }
+
     public static void Record(Plan plan, Entry entry, DateOnly today)
     {
         if (entry.Date > today || entry.Date < plan.Goal.Start)
@@ -83,6 +95,10 @@ public static class Planner
         if (entry.Weight is < 25 or > 600 || entry.Calories is < 0 or > 50000 || entry.Activity is < 0 or > 20000 || entry.Label?.Length > 80 ||
             entry.Weight is double kg && !double.IsFinite(kg))
             throw new ArgumentException("Check your weight (25–600 kg) and calories (0–50,000).");
+        if ((entry.DurationMinutes != null || entry.TotalBurned != null) &&
+            (entry.DurationMinutes is not (>= 1 and <= 1440) || entry.TotalBurned is not (>= 0 and <= 20000) ||
+             entry.Activity == null || entry.Activity > entry.TotalBurned))
+            throw new ArgumentException("Check activity duration and calories burned.");
         plan.Entries.RemoveAll(e => e.Id == entry.Id);
         if (entry.Weight != null || entry.Calories != null || entry.Activity != null)
         {

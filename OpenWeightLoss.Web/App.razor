@@ -39,7 +39,8 @@
         </div></div>
         <div class="actions">
             @if (demo) { <button class="secondary" @onclick='() => Open("Create plan")'>Create plan</button> }
-            <button class="primary" @onclick="() => Log()"><Icon Name="plus" Size="20"/>Log entry</button>
+            <button class="primary" @onclick="() => Log()"><Icon Name="utensils" Size="18"/>Log meal</button>
+            <button class="secondary" @onclick="() => Log(workout:true)"><Icon Name="footprints" Size="18"/>Log activity</button>
         </div>
     </div>
     @if (error != "" && popup == "") { <p class="notice warn" role="alert">@error <button onclick="location.reload()">Reload</button></p> }
@@ -198,12 +199,13 @@
                     <span class="amount">
                         @if (e.Weight != null) { <span>@Num(e.Weight.Value) kg</span> }
                         @if (e.Calories != null) { <span>@Kcal(e.Calories) kcal</span> }
-                        @if (e.Activity != null) { <span>@Kcal(e.Activity) kcal burned</span> }
+                        @if (e.DurationMinutes is int duration) { <span>@duration min · @Kcal(e.Activity) extra kcal</span> }
+                        else if (e.Activity != null) { <span>@Kcal(e.Activity) extra kcal</span> }
                     </span>
                     <Icon Name="chevron-right" Size="17"/>
                 </button>
             }
-            @if (!plan.Entries.Any()) { <p>No entries yet. Use Log entry to get started.</p> }
+            @if (!plan.Entries.Any()) { <p>No entries yet. Log a meal, activity or weigh-in to get started.</p> }
             @if (showHistory && limit < plan.Entries.Count) { <button class="link" @onclick="() => limit += 30">Show more</button> }
         </section>
     }
@@ -218,7 +220,7 @@
         <div class="spread"><h2 id="dialog-title">@popup</h2>
             <button title="Close" aria-label="Close" @onclick="Close"><Icon Name="x"/></button>
         </div>
-        @if (popup is "Log entry" or "Edit entry")
+        @if (popup is "Log meal" or "Log activity" or "Edit entry")
         {
             <form @onsubmit="() => SaveEntry()" @onsubmit:preventDefault>
                 @if (demo) { <p class="notice">Sample log only. Create your plan to save entries on this device.</p> }
@@ -226,12 +228,29 @@
                     <label>Date<input type="date" required min="@plan.Goal.Start.ToString("yyyy-MM-dd")" max="@today.ToString("yyyy-MM-dd")" @bind="logDate"></label>
                     <label>Time<input type="time" required @bind="logTime"></label>
                 </div>
-                <label>Note<input maxlength="80" placeholder="e.g. Breakfast or evening walk" @bind="label"></label>
-                <label>Food (kcal)<input type="number" min="0" max="50000" inputmode="numeric" placeholder="Optional" @bind="food" @bind:event="oninput"></label>
-                <label>Extra activity (kcal burned)<input type="number" min="0" max="20000" inputmode="numeric" placeholder="Optional" @bind="activity" @bind:event="oninput"></label>
-                <small>Only include activity beyond your usual activity level.</small>
+                <label>Note<input maxlength="80" placeholder="@(showActivity ? "e.g. Evening walk" : showMeal ? "e.g. Breakfast" : "Optional")" @bind="label"></label>
+                @if (showMeal)
+                {
+                    <label>Food (kcal)<input type="number" min="0" max="50000" inputmode="numeric" placeholder="Optional" @bind="food" @bind:event="oninput"></label>
+                }
+                @if (showActivity)
+                {
+                    <div class="fields">
+                        <label>Calories burned<input type="number" min="0" max="20000" inputmode="numeric" placeholder="kcal" required="@(minutes != null)" @bind="activity" @bind:event="oninput"></label>
+                        <label>Duration (min)<input type="number" min="1" max="1440" inputmode="numeric" placeholder="Optional" @bind="minutes" @bind:event="oninput"></label>
+                    </div>
+                    <small>For total calories burned, add the duration. If you already know the extra calories, leave duration blank.</small>
+                    @if (minutes is >= 1 and <= 1440 && activity is >= 0 and <= 20000 && weight is null or (>= 25 and <= 600))
+                    {
+                        var extra = LogEntry().Activity!.Value;
+                        <div class="summary" role="status">
+                            <strong>@Kcal(extra) extra kcal</strong>
+                            <p>@Kcal(activity) kcal total · @Kcal(activity - extra) kcal already in your plan</p>
+                        </div>
+                    }
+                }
                 <label>Weight (kg)<input type="number" min="25" max="600" step="0.01" inputmode="decimal" placeholder="Optional" @bind="weight" @bind:event="oninput"></label>
-                <button class="primary" disabled="@(busy || (weight == null && food == null && activity == null))">Save entry</button>
+                <button class="primary" disabled="@(busy || (activity == null && (minutes != null || weight == null && food == null)))">Save entry</button>
                 @if (popup == "Edit entry") { <button type="button" class="danger" @onclick='() => Open("Delete entry")'>Delete entry</button> }
             </form>
         }
@@ -323,6 +342,7 @@
             <MedicalWarning/>
             <p>The planner estimates resting calories with the Mifflin–St Jeor equation, applies your usual activity level and uses an approximate 7,700 kcal per kg.</p>
             <p>Estimated weight starts at your plan’s starting weight. Each day, the planner subtracts the calories you ate from estimated maintenance plus extra activity. It divides that difference by 7,700 and subtracts the result in kg from the previous estimate to get the next day’s weight. Weigh-ins do not reset this line.</p>
+            <p>For timed activities, the planner subtracts your estimated daily maintenance per minute multiplied by the duration. Extra calories cannot go below zero.</p>
             <p>Without a food log, the planner assumes the planned deficit and adds any extra activity. Partial food logs can make estimated weight too low.</p>
             <p>Each day's latest weight feeds a seven-day average. The weekly review uses the median gap from the corresponding plan dates and ignores differences below 0.25% of trend weight.</p>
             <p>The planner flags loss above 2% per week and withholds budgets at or below 1,200 kcal. These screening limits cannot establish whether an individual plan is safe.</p>

@@ -12,6 +12,11 @@ public record Entry(DateOnly Date, double? Weight, int? Calories, int? Activity 
     string? Label = null, TimeOnly Time = default)
 {
     public Guid Id { get; init; } = Guid.NewGuid();
+    // Activity remains the net amount used by the planner and older clients.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? DurationMinutes { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? TotalBurned { get; init; }
 }
 public record Segment(DateOnly Start, double Weight, DateOnly End, double Target)
 {

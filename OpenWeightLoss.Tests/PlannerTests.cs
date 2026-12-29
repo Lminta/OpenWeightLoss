@@ -10,6 +10,28 @@ public class PlannerTests
     static readonly Goal Goal = new(35, Sex.Male, 180, 90, 80, Start, Start.AddDays(140), 1.6, Strategy.Remaining);
 
     [Fact]
+    public void TimedWorkoutCountsOnlyAdditionalEnergyAndSurvivesSync()
+    {
+        var goal = Goal with { Age=56, Height=156, Weight=90, Target=70 };
+        var plan = Planner.Create(new(goal,true));
+        var date = Start.AddDays(2);
+        Planner.Record(plan,new(date,80,null,Time:new(8,0)),date);
+        Planner.Record(plan,new(date,85,null,Time:new(16,0)),date);
+        var walk = new Entry(date,null,null,Time:new(12,0));
+        Assert.Equal(2400,Planner.Maintenance(goal,80));
+        var timed = Planner.AdjustActivity(plan,walk,500,120);
+        Assert.Equal(300,timed.Activity);
+        Assert.Equal(0,Planner.AdjustActivity(plan,walk,90,120).Activity);
+        Planner.Record(plan,timed,date);
+        Planner.Record(plan,new(date,null,null,50),date);
+        var copy = SyncEngine.Read(System.Text.Json.JsonSerializer.Serialize(plan),date);
+        Assert.Contains(timed,copy.Entries);
+        Assert.Equal(350,Planner.Totals(copy).Single(e=>e.Date==date).Activity);
+        Assert.Throws<ArgumentException>(()=>Planner.AdjustActivity(plan,walk,500,1441));
+        Assert.Throws<ArgumentException>(()=>Planner.Record(plan,timed with {DurationMinutes=0},date));
+    }
+
+    [Fact]
     public void OriginalWorkbookMatchesEveryDay()
     {
         // Optional private fixture. Only the source workbook holds personal measurements.

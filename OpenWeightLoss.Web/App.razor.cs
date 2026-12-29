@@ -31,7 +31,8 @@ public partial class App
     TimeOnly logTime;
     string? label;
     double? weight;
-    int? food, activity;
+    int? food, activity, minutes;
+    bool showMeal, showActivity;
     int? age;
     Sex sex;
     double? height, startWeight, goalWeight;
@@ -166,7 +167,7 @@ public partial class App
     }
 
     void Close() { popup = error = ""; }
-    void Log(Entry? entry = null)
+    void Log(Entry? entry = null, bool workout = false)
     {
         draft = entry ?? new(today, null, null, Time: TimeOnly.FromDateTime(DateTime.Now));
         logDate = draft.Date;
@@ -174,8 +175,11 @@ public partial class App
         label = draft.Label;
         weight = draft.Weight;
         food = draft.Calories;
-        activity = draft.Activity;
-        Open(entry == null ? "Log entry" : "Edit entry");
+        activity = draft.TotalBurned ?? draft.Activity;
+        minutes = draft.DurationMinutes;
+        showMeal = entry == null ? !workout : draft.Calories.HasValue;
+        showActivity = entry == null ? workout : draft.Activity.HasValue;
+        Open(entry != null ? "Edit entry" : workout ? "Log activity" : "Log meal");
     }
 
     void Preview()
@@ -200,9 +204,20 @@ public partial class App
         Display(created);
     });
 
+    Entry LogEntry()
+    {
+        var entry = new Entry(logDate, weight, food, activity, label?.Trim(), logTime) { Id = draft.Id };
+        if (minutes == null) return entry;
+        if (activity == null) throw new ArgumentException("Enter total calories burned or clear the duration.");
+        // Editing a note should not recalculate a past workout after a new weigh-in.
+        if (draft.DurationMinutes == minutes && draft.TotalBurned == activity && draft.Date == logDate &&
+            draft.Time == logTime && draft.Weight == weight)
+            return entry with { Activity = draft.Activity, TotalBurned = activity, DurationMinutes = minutes };
+        return Planner.AdjustActivity(plan, entry, activity.Value, minutes.Value);
+    }
+
     Task SaveEntry(bool remove = false) => Change(new(plan.Version, Entry: remove ?
-        draft with { Weight = null, Calories = null, Activity = null } :
-        new(logDate, weight, food, activity, label?.Trim(), logTime) { Id = draft.Id }));
+        new Entry(draft.Date, null, null) { Id = draft.Id } : LogEntry()));
 
     Task Change(Edit edit) => Run(async () =>
     {

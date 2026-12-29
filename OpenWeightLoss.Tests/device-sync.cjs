@@ -89,7 +89,7 @@ async function run(){
         connected = false;
         async function log(page,label) {
             await click(page,'Close');
-            await click(page,'Log entry');
+            await click(page,'Log meal');
             await page.getByLabel('Note').fill(label);
             await page.getByLabel('Food (kcal)').fill('270');
             await click(page,'Save entry');
@@ -111,13 +111,21 @@ async function run(){
         const tab = await tabReady;
         await tab.waitForSelector('h1');
         await pc.bringToFront();
-        await log(phone,'Dinner');
+        await click(phone,'Close');
+        await click(phone,'Log activity');
+        await phone.getByLabel('Note').fill('Evening walk');
+        await phone.getByLabel('Calories burned').fill('500');
+        await phone.getByLabel('Duration (min)').fill('120');
+        await click(phone,'Save entry');
+        await click(phone,'Sync devices');
         await click(pc,'Sync now');
-        await pc.locator('button.entry').filter({hasText:'Dinner'}).waitFor();
+        await pc.locator('button.entry').filter({hasText:'Evening walk'}).waitFor();
         await check(pc,'Up to date');
         assert.equal((await state(pc)).plan.Entries.length,4);
         await click(pc,'Close');
-        await pc.locator('button.entry').filter({hasText:'Dinner'}).click();
+        await pc.locator('button.entry').filter({hasText:'Evening walk'}).click();
+        assert.equal(await pc.getByLabel('Calories burned').inputValue(),'500');
+        assert.equal(await pc.getByLabel('Duration (min)').inputValue(),'120');
         await click(pc,'Delete entry');
         await click(pc,'Delete');
         await click(pc,'Sync devices');
