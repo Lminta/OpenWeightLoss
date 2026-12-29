@@ -1,5 +1,7 @@
 <svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
-<rect width="64" height="64" rx="18" fill="#08795f"/>
-<path d="M13 39 26 24l10 11 14-16M24 48l12-13" fill="none" stroke="white" stroke-linecap="round" stroke-linejoin="round" stroke-width="6"/>
-<path d="M40 19h10v10" fill="none" stroke="#ccf98c" stroke-linecap="round" stroke-linejoin="round" stroke-width="6"/>
+<g id="logo">
+<rect width="64" height="64" rx="18" fill="var(--accent, #3760bf)"/>
+<path d="M13 39 26 24l10 11 14-16M24 48l12-13" fill="none" stroke="var(--primary-text, white)" stroke-linecap="round" stroke-linejoin="round" stroke-width="6"/>
+<path d="M40 19h10v10" fill="none" stroke="var(--surface, #e1e2e7)" stroke-linecap="round" stroke-linejoin="round" stroke-width="6"/>
+</g>
 </svg>

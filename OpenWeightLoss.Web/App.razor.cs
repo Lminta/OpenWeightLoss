@@ -16,10 +16,19 @@ public partial class App
     List<Day> days = [];
     DateOnly today;
     Day day = null!;
-    string tab = "Overview", popup = "", error = "", message = "", range = "1M";
+    string tab = "Overview", popup = "", error = "", message = "";
     string? email;
     string username = "", password = "", server = "";
-    bool demo, busy, ready, android, register, renderChart, caloriesChart, import, acknowledged, eligible;
+    bool demo, busy, ready, android, register, renderChart, caloriesChart, import;
+    bool darkTheme;
+    string Mode => darkTheme ? "dark" : "light";
+    static readonly (string Id, string Name)[] Palettes =
+    [
+        ("tokyo", "Tokyo Night"), ("nord", "Nord"), ("solarized", "Solarized"),
+        ("catppuccin", "Catppuccin"), ("gruvbox", "Gruvbox"), ("mint", "Mint")
+    ];
+    string palette = Palettes[0].Id;
+    bool acknowledged, eligible, medicalWarningAccepted;
     bool SignedIn => email != null;
     bool showHistory => tab == "Logbook";
     int limit = 30;
@@ -78,12 +87,26 @@ public partial class App
             today = DateOnly.ParseExact(info[0], "yyyy-MM-dd");
             android = info[1] == "apk";
             server = info[2];
+            darkTheme = info[5] == "dark";
+            if (Palettes.Any(p => p.Id == info[6])) palette = info[6];
             finish = today.AddDays(120);
             if (info[3] != "") local = JsonSerializer.Deserialize<Plan>(info[3]);
             if (info[4] == "yes") await LoadSession();
             else await UseLocal();
         }
         catch (Exception ex) { error = "Couldn't open your plan. " + ex.Message; }
+    }
+
+    async Task ToggleTheme()
+    {
+        darkTheme = !darkTheme;
+        await CallJs("openweightloss.theme", Mode, palette);
+    }
+
+    async Task SelectPalette(string id)
+    {
+        palette = id;
+        await CallJs("openweightloss.theme", Mode, palette);
     }
 
     async Task UseLocal()
@@ -109,8 +132,6 @@ public partial class App
 
     void Display(Plan? data)
     {
-        if (data != null && data.Entries.Count(e => e.Weight != null) < 3 && (plan == null || demo))
-            range = "All";
         demo = data == null;
         plan = data ?? Demo.Build(today);
         days = Planner.Series(plan, today);
@@ -202,9 +223,14 @@ public partial class App
     {
         popup = name;
         message = error = "";
-        if (name == "Create plan") { eligible = false; strategy = Strategy.Remaining; Preview(); }
+        if (name == "Create plan")
+        {
+            eligible = medicalWarningAccepted = false;
+            strategy = Strategy.Remaining;
+            Preview();
+        }
         if (name == "Account") register = false;
-        if (name == "Adjustments") strategy = plan.Goal.Strategy;
+        if (name == "Settings") strategy = plan.Goal.Strategy;
     }
 
     void Close() { popup = error = password = ""; }
@@ -233,12 +259,12 @@ public partial class App
     Task Create() => Run(async () =>
     {
         if (!eligible) throw new ApplicationException("Confirm eligibility before creating your plan.");
+        if (!medicalWarningAccepted) throw new ApplicationException("Read and accept the medical warning before creating your plan.");
         var input = new CreatePlan(GoalInput, acknowledged);
         var created = SignedIn ? await Send<Plan>("plan", input) : Planner.Create(input);
         if (!SignedIn) await SaveLocal(created);
         Close();
         Navigate("Overview");
-        range = "All";
         Display(created);
     });
 
@@ -285,9 +311,8 @@ public partial class App
         if (renderChart && ready && tab != "Logbook")
         {
             renderChart = false;
-            int count = range switch { "1W" => 7, "1M" => 30, "3M" => 90, _ => days.Count };
-            var data = range == "All" ? days : days.Where(d => d.Date <= today).TakeLast(count).ToList();
-            await CallJs("openweightloss.chart", data, caloriesChart, plan.Revisions.Count > 0, tab == "My plan" || range == "All", plan.Goal.Start, plan.Current.Finish, plan.Goal.Finish, FastTrend || GoalReached);
+            await CallJs("openweightloss.chart", days, caloriesChart, plan.Revisions.Count > 0,
+                today, plan.Current.Finish, plan.Goal.Finish, FastTrend || GoalReached);
         }
         await CallJs("openweightloss.dialog", popup != "");
     }

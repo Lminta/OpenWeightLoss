@@ -1,0 +1,9 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration name="OpenWeightLoss" type="LaunchSettings" factoryName=".NET Launch Settings Profile">
+    <option name="LAUNCH_PROFILE_PROJECT_FILE_PATH" value="$PROJECT_DIR$/OpenWeightLoss.Api/OpenWeightLoss.Api.csproj" />
+    <option name="LAUNCH_PROFILE_NAME" value="OpenWeightLoss" />
+    <method v="2">
+      <option name="Build" />
+    </method>
+  </configuration>
+</component>

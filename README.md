@@ -4,11 +4,13 @@ OpenWeightLoss is a local-first weight and calorie planner for the web and Andro
 
 ## Run the web app
 
-Use the .NET 11 SDK. If you installed the SDK in `~/.dotnet`, add that directory to your PATH.
+Use the .NET 11 SDK. In Rider, open `OpenWeightLoss.slnx`, select **OpenWeightLoss** in the run configuration menu and click **Run**. The API hosts the Blazor client and opens the dashboard in your browser.
+
+For the command line, add the SDK directory to your PATH if needed.
 
 ```bash
 dotnet restore OpenWeightLoss.slnx
-dotnet run --project OpenWeightLoss.Api --urls http://127.0.0.1:5260
+dotnet run --project OpenWeightLoss.Api --launch-profile OpenWeightLoss
 ```
 
 Open [OpenWeightLoss](http://127.0.0.1:5260). Use the same address each time. Local data belongs to that browser profile and origin. Clearing site data or uninstalling the APK removes the local plan.
@@ -35,8 +37,16 @@ For Android, enter the HTTPS origin of your trusted deployment in the sign-in di
 
 The server uses SQLite in the working directory by default. Set `ConnectionStrings__Postgres` to an Npgsql connection string to use PostgreSQL. Use an empty database dedicated to this app. The initial schema is created on startup. Switching providers does not transfer existing data. Preserve the database and ASP.NET Core data protection keys across restarts.
 
+## Settings
+
+Open the gear in the header to choose Tokyo Night (default), Nord, Solarized, Catppuccin, Gruvbox or Mint. The sun and moon switch changes between the light and dark versions of the selected palette. Appearance changes apply immediately and stay on this device.
+
+Under **Weekly adjustments**, choose how the planner responds to differences between your weight trend and schedule. Select **Save strategy** to update the plan.
+
 ## Model and logging
 
+- **1W**, **1M** and **3M** center the chart on today with 3, 14 and 45 days on either side. **All** fits the full plan. The shaded area shows the forecast. Dates before the plan starts stay blank.
+- Drag or swipe horizontally to pan. Zoom with the mouse wheel, a pinch or the **+** and **−** buttons. **Today** recenters without changing the zoom. With the chart focused, use the arrow keys, **+**, **−** and **Home**.
 - Enter meals or extra activity individually. Each entry can also include a weight. Daily totals sum calories and use the last weigh-in by time. Activity means calories burned beyond the usual activity level selected during setup.
 - The planner uses the workbook's resting-energy equation, an activity multiplier and an approximate 7,700 kcal/kg. Weight follows a constant percentage curve recalculated from the goal date. Missing food data assumes the planned deficit only for the theoretical line. Partial days may distort that estimate.
 - The graph separates measurements, rolling averages, weekly milestones and calorie-based estimates. Select a legend item to toggle a series. **My plan** shows the weekly results and revisions.
@@ -51,5 +61,7 @@ OPENWEIGHTLOSS_WORKBOOK="/path/to/workbook.xlsx" dotnet test OpenWeightLoss.Test
 ```
 
 The second command compares all 365 ideal daily values against the original workbook. The private workbook is neither shipped nor required at runtime.
+
+Run the chart navigation tests with Node.js 24 using `node OpenWeightLoss.Tests/chart-navigation.test.mjs`.
 
 Inter, Lucide icons and Chart.js are bundled locally. Their license files are in `OpenWeightLoss.Web/wwwroot/vendor`.

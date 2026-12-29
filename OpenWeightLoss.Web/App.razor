@@ -1,14 +1,20 @@
 @if (!ready)
 {
-    <div class="loading"><img width="48" src="mark.svg" alt="">
+    <div class="loading"><svg class="mark" viewBox="0 0 64 64" width="48" aria-hidden="true"><use href="mark.svg#logo"/></svg>
         @if (error != "") { <p>@error</p><button @onclick="() => Run(UseLocal)">Open local plan</button> }
         else { <span>Opening OpenWeightLoss…</span> }
     </div>
     return;
 }
+@{
+    RenderFragment modeSwitch = @<button class="theme" role="switch" aria-label="Dark mode" aria-checked="@(darkTheme ? "true" : "false")"
+            title="@(darkTheme ? "Switch to light mode" : "Switch to dark mode")" @onclick="ToggleTheme">
+        <Icon Name="sun" Size="16"/><Icon Name="moon" Size="16"/>
+    </button>;
+}
 <header>
     <div class="wrap bar">
-        <button class="brand" @onclick='() => Navigate("Overview")'><img src="mark.svg" width="36" alt="">OpenWeightLoss</button>
+        <button class="brand" @onclick='() => Navigate("Overview")'><svg class="mark" viewBox="0 0 64 64" width="36" aria-hidden="true"><use href="mark.svg#logo"/></svg>OpenWeightLoss</button>
         <nav>
             @for (int i = 0; i < Tabs.Length; i++)
             {
@@ -18,13 +24,17 @@
         </nav>
         <div class="tools">
             @if (demo) { <span class="demo">Sample data</span> }
-            <button class="account" @onclick='() => Open("Account")'><Icon Name="circle-user-round" Size="21"/>@(SignedIn ? "Account" : "Sign in")</button>
+            @modeSwitch
+            <button class="settings" title="Settings" aria-label="Settings" @onclick='() => Open("Settings")'><Icon Name="settings" Size="20"/></button>
+            <button class="account" @onclick='() => Open("Account")'><Icon Name="circle-user-round" Size="21"/><span>@(SignedIn ? "Account" : "Sign in")</span></button>
         </div>
     </div>
 </header>
 <main class="wrap">
     <div class="title">
-        <div><h1>@tab</h1><div class="today">@today.ToString("dddd, MMMM d, yyyy")</div></div>
+        <div><h1>@tab</h1><div class="today">@today.ToString("dddd, MMMM d, yyyy")
+            @if (demo) { <span class="demo">Sample data</span> }
+        </div></div>
         <div class="actions">
             @if (demo) { <button class="secondary" @onclick='() => Open(import ? "Import" : "Create plan")'>@(import ? "Sync plan" : "Create plan")</button> }
             <button class="primary" @onclick="() => Log()"><Icon Name="plus" Size="20"/>Log entry</button>
@@ -75,9 +85,9 @@
                 @if (plan.Entries.Count(e => e.Weight != null) > 1)
                 {
                     <svg class="spark" viewBox="0 0 102 44" aria-hidden="true">
-                        <defs><linearGradient id="fade" x2="0" y2="1"><stop stop-color="#27b68c" stop-opacity=".24"/><stop offset="1" stop-color="#27b68c" stop-opacity="0"/></linearGradient></defs>
+                        <defs><linearGradient id="fade" x2="0" y2="1"><stop stop-color="var(--weight)" stop-opacity=".24"/><stop offset="1" stop-color="var(--weight)" stop-opacity="0"/></linearGradient></defs>
                         <polygon points="0,44 @Sparkline 102,44" fill="url(#fade)"/>
-                        <polyline points="@Sparkline" stroke="#109875" stroke-width="2.4" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+                        <polyline points="@Sparkline" stroke="var(--weight)" stroke-width="2.4" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
                     </svg>
                 }
             </section>
@@ -95,31 +105,52 @@
             <section class="plot">
                 <div class="spread">
                     <h2>@(caloriesChart ? "Calorie intake" : "Weight progress")</h2>
-                    <div class="switch">
+                    <div class="switch" role="group" aria-label="Chart range">
                         @foreach (var r in Ranges)
-                        { <button class="@(r == range ? "selected" : "")" @onclick="() => {range = r; renderChart = true;}">@r</button> }
+                        { <button data-range="@r">@r</button> }
                     </div>
                 </div>
-                <div class="chart"><canvas id="progress" role="img" aria-label="Progress over time"></canvas></div>
-                <div id="legend"></div>
-                <button class="chartType" @onclick="() => {caloriesChart = !caloriesChart; renderChart = true;}">
-                    <Icon Name="chart-line" Size="16"/>@(caloriesChart ? "Weight" : "Calories")</button>
+                <div class="timeline">
+                    <div>
+                        <button data-nav="back" aria-label="Earlier dates" title="Earlier dates"><Icon Name="chevron-left" Size="16"/></button>
+                        <span id="chart-dates"></span>
+                        <button data-nav="forward" aria-label="Later dates" title="Later dates"><Icon Name="chevron-right" Size="16"/></button>
+                    </div>
+                    <div>
+                        <button data-nav="today" title="Center on today">Today</button>
+                        <button data-nav="out" aria-label="Zoom out" title="Zoom out"><Icon Name="minus" Size="16"/></button>
+                        <button data-nav="in" aria-label="Zoom in" title="Zoom in"><Icon Name="plus" Size="16"/></button>
+                    </div>
+                </div>
+                <div class="chart">
+                    <canvas id="progress" role="group" tabindex="0" aria-describedby="chart-dates"
+                        aria-label="@(caloriesChart ? "Calorie intake" : "Weight progress"). Drag or use arrow keys to pan. Pinch, scroll or use plus and minus to zoom."></canvas>
+                </div>
+                <div class="chartFooter">
+                    <div id="legend"></div>
+                    <button class="chartType" @onclick="() => {caloriesChart = !caloriesChart; renderChart = true;}">
+                        <Icon Name="chart-line" Size="16"/>@(caloriesChart ? "Weight" : "Calories")</button>
+                </div>
+                <p id="estimate-note" hidden>
+                    This line uses your starting weight and daily calorie balance. Food and extra activity affect the next day’s estimate.
+                    If you log no food, the app assumes your planned deficit. Partial logs can make the estimate too low.
+                </p>
             </section>
             <section class="schedule">
-                <div class="spread"><h2>Your schedule</h2><button title="Adjustment settings" aria-label="Adjustment settings" @onclick='() => Open("Adjustments")'><Icon Name="sliders-horizontal"/></button></div>
+                <h2>Your schedule</h2>
                 <div class="status"><Icon Name="circle-check" Size="16"/>@Status</div>
                 <div class="scheduleRow"><Icon Name="calendar-days" Size="17"/>Goal date<strong>@Date(plan.Current.Finish)</strong></div>
                 <div class="scheduleRow"><Icon Name="flag" Size="17"/>Time left<strong>@Math.Max(0,plan.Current.Finish.DayNumber - today.DayNumber) days</strong></div>
                 <div class="scheduleRow"><Icon Name="trending-down" Size="17"/>Weekly pace<strong>@Planner.Assess(plan.Goal, plan.Current).WeeklyKg.ToString("0.00") kg</strong></div>
-                <button class="link" @onclick='() => {if(tab == "Overview"){range="All"; caloriesChart=false; Navigate("My plan");}else Open("Adjustments");}'>@(tab == "Overview" ? "View my plan" : "Adjust strategy") <Icon Name="arrow-right" Size="16"/></button>
-                <img src="hills.svg" alt="">
+                <button class="link" @onclick='() => {if(tab == "Overview"){caloriesChart=false; Navigate("My plan");}else Open("Settings");}'>@(tab == "Overview" ? "View my plan" : "Adjust strategy") <Icon Name="arrow-right" Size="16"/></button>
+                <svg class="hills" viewBox="0 0 390 163" aria-hidden="true"><use href="hills.svg#landscape"/></svg>
             </section>
         </div>
     }
     @if (tab == "My plan")
     {
         <section class="panel">
-            <div class="spread"><h2>Weekly review</h2><button class="link" @onclick='() => Open("Adjustments")'>@StrategyName <Icon Name="settings-2" Size="17"/></button></div>
+            <div class="spread"><h2>Weekly review</h2><button class="link" @onclick='() => Open("Settings")'>@StrategyName <Icon Name="settings-2" Size="17"/></button></div>
             <p>@(Gap is double gap ? $"Your typical weigh-in is {Math.Abs(gap):0.00} kg {(gap > 0 ? "above" : "below")} the plan this week." : "Log weight on at least three separate days this week to review your trend.")</p>
             @if (plan.LastReview is DateOnly reviewed)
             { <p>Last review · @Date(reviewed)</p> }
@@ -182,8 +213,8 @@
 </main>
 @if (popup != "")
 {
-    <dialog id="modal" @oncancel="Close">
-        <div class="spread"><h2>@(popup == "Account" && !SignedIn ? register ? "Create account" : "Sign in" : popup)</h2>
+    <dialog id="modal" class="@(popup == "Settings" ? "preferences" : null)" aria-labelledby="dialog-title" @oncancel="Close">
+        <div class="spread"><h2 id="dialog-title">@(popup == "Account" && !SignedIn ? register ? "Create account" : "Sign in" : popup)</h2>
             <button title="Close" aria-label="Close" @onclick="Close"><Icon Name="x"/></button>
         </div>
         @if (popup is "Log entry" or "Edit entry")
@@ -233,7 +264,7 @@
                     <div class="summary">
                         <strong>@check.WeeklyKg.ToString("0.00") kg/week · @check.WeeklyPercent.ToString("0.00")% per week</strong>
                         <p>Maintenance @Kcal(check.Maintenance) kcal/day</p>
-                        @if (check.Budget != null) { <p>Starting recommendation @Kcal(check.Budget) kcal/day</p> }
+                        @if (check.Budget != null) { <p>Estimated starting target @Kcal(check.Budget) kcal/day</p> }
                         <div class="warn"><Warnings Check="check"/></div>
                         @if (check.Alternative is DateOnly date)
                         { <button class="link" type="button" @onclick="() => {finish=date; Preview();}">Use @Date(date)</button> }
@@ -242,16 +273,34 @@
                     { <label class="choice"><input type="checkbox" @bind="acknowledged">I understand the risks and want to track this date without calorie targets.</label> }
                 }
                 <label class="choice"><input type="checkbox" required @bind="eligible">I am an adult and I am not pregnant or breastfeeding.</label>
-                <button class="primary" disabled="@(busy || !eligible || preview == null || preview.Impossible || (preview.TrackingOnly && !acknowledged))">Create plan</button>
+                <MedicalWarning/>
+                <label class="choice">
+                    <input type="checkbox" required aria-describedby="medical-warning" @bind="medicalWarningAccepted">
+                    I understand this warning and agree to get my doctor’s approval before following any dietary strategy based on this app.
+                </label>
+                <button class="primary" disabled="@(busy || !eligible || !medicalWarningAccepted || preview == null || preview.Impossible || (preview.TrackingOnly && !acknowledged))">Create plan</button>
             </form>
         }
-        else if (popup == "Adjustments")
+        else if (popup == "Settings")
         {
-            <p>Review the last seven days after at least three days with weigh-ins. Feasible changes apply automatically each week. A date change always needs your approval.</p>
+            <div class="spread"><h3>Color theme</h3>@modeSwitch</div>
+            <div class="palettes" role="group" aria-label="Color theme">
+                @foreach (var (id, name) in Palettes)
+                {
+                    <button aria-pressed="@(palette == id ? "true" : "false")" @onclick="() => SelectPalette(id)">
+                        <span class="swatches" data-palette="@id" data-theme="@Mode" aria-hidden="true"></span>
+                        @name
+                        @if (palette == id) { <Icon Name="check" Size="15"/> }
+                    </button>
+                }
+            </div>
+            <small>Your theme is saved on this device for both light and dark modes.</small>
+            <h3 class="adjustments">Weekly adjustments</h3>
+            <p>After three days of weigh-ins, the planner can adjust your schedule each week. Goal date changes always need your approval.</p>
             @foreach (var s in Enum.GetValues<Strategy>())
             {
                 var example = Adjustments.Preview(plan, today, s);
-                <button class="option @(strategy == s ? "chosen" : "")" @onclick="() => strategy=s">
+                <button class="option @(strategy == s ? "chosen" : "")" aria-pressed="@(strategy == s ? "true" : "false")" disabled="@busy" @onclick="() => strategy=s">
                     <strong>@Strategies[(int)s]</strong>
                     <small>@(s == Strategy.Remaining ? "Spread the difference across the days left." :
                         s == Strategy.Week ? "Rejoin the curve in the next seven days, up to maintenance." :
@@ -259,7 +308,10 @@
                     @if (example != null) { <small>Projected finish · @Date(example.Revision.Finish)</small> }
                 </button>
             }
-            <button class="primary full" disabled="@busy" @onclick="() => Change(new(plan.Version, Strategy:strategy))">Save preference</button>
+            @if (strategy == plan.Goal.Strategy)
+            { <button class="primary full" @onclick="Close">Done</button> }
+            else
+            { <button class="primary full" disabled="@busy" @onclick="() => Change(new(plan.Version, Strategy:strategy))">Save strategy</button> }
         }
         else if (popup == "Account")
         {
@@ -289,8 +341,10 @@
         }
         else if (popup == "How it works")
         {
-            <p>The planner estimates resting calories with the Mifflin–St Jeor equation, applies your usual activity level and uses an approximate 7,700 kcal per kg. These are estimates, not medical advice.</p>
-            <p>Food and extra activity affect the estimated weight line. Missing food days assume the planned deficit. A partial food log can skew the estimate. Record each meal separately.</p>
+            <MedicalWarning/>
+            <p>The planner estimates resting calories with the Mifflin–St Jeor equation, applies your usual activity level and uses an approximate 7,700 kcal per kg.</p>
+            <p>Estimated weight starts at your plan’s starting weight. Each day, the planner subtracts the calories you ate from estimated maintenance plus extra activity. It divides that difference by 7,700 and subtracts the result in kg from the previous estimate to get the next day’s weight. Weigh-ins do not reset this line.</p>
+            <p>Without a food log, the planner assumes the planned deficit and adds any extra activity. Partial food logs can make estimated weight too low.</p>
             <p>Each day's latest weight feeds a seven-day average. The weekly review uses the median gap from the corresponding plan dates and ignores differences below 0.25% of trend weight.</p>
             <p>The planner flags loss above 2% per week and withholds budgets at or below 1,200 kcal. These screening limits cannot establish whether an individual plan is safe.</p>
             <p>Dates and the original schedule stay visible under My plan. Local storage is specific to this browser or app and is lost if you clear its data.</p>

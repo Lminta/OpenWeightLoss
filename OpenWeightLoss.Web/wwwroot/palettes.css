@@ -1,0 +1,74 @@
+/* The page and each settings swatch use the same palette in the current mode.
+   Keep canvas colors as hex values so Chart.js can also use them for gradients. */
+:root, [data-palette=tokyo] {
+  --page:#e1e2e7; --surface:#f5f6fa; --text:#26365f; --muted:#53648c;
+  --line:#cdd3e3; --control:#98a5c7; --accent:#315bb7; --hover-accent:#244798;
+  --weight:#587539; --average:#c52159; --scheduled:#2e70d9; --theoretical:#9f5900;
+  --orange:#b54a00; --purple:#7740c4; --warning:#b51a4d; --sky:#c6d8fa;
+}
+:root[data-theme=dark], [data-palette=tokyo][data-theme=dark] {
+  --page:#1a1b26; --surface:#24283b; --text:#c0caf5; --muted:#a9b1d6;
+  --line:#3b4261; --control:#565f89; --accent:#7aa2f7; --hover-accent:#7dcfff;
+  --weight:#9ece6a; --average:#f7768e; --scheduled:#7aa2f7; --theoretical:#e0af68;
+  --orange:#ff9e64; --purple:#bb9af7; --warning:#f7768e; --sky:#394b70;
+}
+[data-palette=nord] {
+  --page:#e5e9f0; --surface:#f8fafc; --text:#2e3440; --muted:#4c566a;
+  --line:#ced6e2; --control:#909db2; --accent:#40618a; --hover-accent:#344d6b;
+  --weight:#337476; --average:#ac424d; --scheduled:#506cb1; --theoretical:#9c630f;
+  --orange:#b25231; --purple:#855684; --warning:#a63f49; --sky:#c6e3e8;
+}
+[data-palette=nord][data-theme=dark] {
+  --page:#2e3440; --surface:#3b4252; --text:#eceff4; --muted:#d8dee9;
+  --line:#4c566a; --control:#74829a; --accent:#88c0d0; --hover-accent:#8fbcbb;
+  --weight:#a3be8c; --average:#ed929d; --scheduled:#81b7eb; --theoretical:#ebcb8b;
+  --orange:#e89c83; --purple:#d4acd0; --warning:#ffa4ae; --sky:#466271;
+}
+[data-palette=solarized] {
+  --page:#eee8d5; --surface:#fdf6e3; --text:#073642; --muted:#52676d;
+  --line:#d9d2bd; --control:#93a1a1; --accent:#00736e; --hover-accent:#005c58;
+  --weight:#657400; --average:#c12b69; --scheduled:#1875b8; --theoretical:#995900;
+  --orange:#b44013; --purple:#6158b6; --warning:#c12b2b; --sky:#d3e6cc;
+}
+[data-palette=solarized][data-theme=dark] {
+  --page:#002b36; --surface:#073642; --text:#eee8d5; --muted:#a6babb;
+  --line:#20505a; --control:#587e84; --accent:#4ac1b5; --hover-accent:#78d9c8;
+  --weight:#b0bf45; --average:#ed659f; --scheduled:#54acec; --theoretical:#e6b32f;
+  --orange:#ff915f; --purple:#a8a2f6; --warning:#ff8583; --sky:#0c555b;
+}
+[data-palette=catppuccin] {
+  --page:#eff1f5; --surface:#fff; --text:#4c4f69; --muted:#5c5f77;
+  --line:#dce0e8; --control:#9ca0b0; --accent:#8839ef; --hover-accent:#7028cd;
+  --weight:#228447; --average:#d20f39; --scheduled:#1e66f5; --theoretical:#b45b00;
+  --orange:#bc4d08; --purple:#8839ef; --warning:#d20f39; --sky:#e5d4fc;
+}
+[data-palette=catppuccin][data-theme=dark] {
+  --page:#1e1e2e; --surface:#2a2a3e; --text:#cdd6f4; --muted:#bac2de;
+  --line:#45475a; --control:#6c7086; --accent:#cba6f7; --hover-accent:#f5c2e7;
+  --weight:#a6e3a1; --average:#f38ba8; --scheduled:#89b4fa; --theoretical:#f9e2af;
+  --orange:#fab387; --purple:#cba6f7; --warning:#f38ba8; --sky:#50426b;
+}
+[data-palette=gruvbox] {
+  --page:#ebdbb2; --surface:#fbf1c7; --text:#3c3836; --muted:#665c54;
+  --line:#d5c4a1; --control:#a89984; --accent:#a03e0b; --hover-accent:#803100;
+  --weight:#687000; --average:#9d0006; --scheduled:#076678; --theoretical:#a05400;
+  --orange:#af3a03; --purple:#8f3f71; --warning:#9d0006; --sky:#f5d49c;
+}
+[data-palette=gruvbox][data-theme=dark] {
+  --page:#282828; --surface:#3c3836; --text:#ebdbb2; --muted:#d5c4a1;
+  --line:#504945; --control:#928374; --accent:#fabd2f; --hover-accent:#fecc69;
+  --weight:#b8bb26; --average:#fb7165; --scheduled:#83a598; --theoretical:#fabd2f;
+  --orange:#fe9c45; --purple:#e196ab; --warning:#ff8a79; --sky:#634a33;
+}
+[data-palette=mint] {
+  --page:#f5f7f6; --surface:#fff; --text:#1c302b; --muted:#60716a;
+  --line:#e1e8e5; --control:#b2c4ba; --accent:#08795f; --hover-accent:#07614e;
+  --weight:#08866a; --average:#c52e75; --scheduled:#2563cf; --theoretical:#bc620e;
+  --orange:#cf6317; --purple:#795acc; --warning:#a44417; --sky:#def4e4;
+}
+[data-palette=mint][data-theme=dark] {
+  --page:#0e1717; --surface:#192524; --text:#eaf4f0; --muted:#a0b7af;
+  --line:#30433f; --control:#48615a; --accent:#66e0ba; --hover-accent:#87eccd;
+  --weight:#41d6a9; --average:#ff83b9; --scheduled:#78b4ff; --theoretical:#ffb15b;
+  --orange:#ffb274; --purple:#c5adff; --warning:#ffb790; --sky:#234c40;
+}
