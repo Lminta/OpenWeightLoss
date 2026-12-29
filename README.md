@@ -4,7 +4,7 @@ OpenWeightLoss is a local-first weight and calorie planner for the web and Andro
 
 ## Run the web app
 
-Use the .NET 11 SDK. In Rider, open `OpenWeightLoss.slnx`, select **OpenWeightLoss** in the run configuration menu and click **Run**. The API hosts the Blazor client and opens the dashboard in your browser.
+Use the .NET 11 SDK. In Rider, open `OpenWeightLoss.slnx`, select **OpenWeightLoss** in the run configuration menu and click **Run**. The optional development host serves the Blazor client. No application server, database or account is required for distribution.
 
 For the command line, add the SDK directory to your PATH if needed.
 
@@ -15,13 +15,13 @@ dotnet run --project OpenWeightLoss.Api --launch-profile OpenWeightLoss
 
 Open [OpenWeightLoss](http://127.0.0.1:5260). Use the same address each time. Local data belongs to that browser profile and origin. Clearing site data or uninstalling the APK removes the local plan.
 
-To publish the server and client together, run `dotnet publish OpenWeightLoss.Api -c Release`. Run `dotnet OpenWeightLoss.Api.dll` from the published directory. Published builds cache the web client for offline use after the first successful load. Use HTTPS outside localhost.
+For distribution, run `dotnet publish OpenWeightLoss.Web -c Release`. Serve the contents of `OpenWeightLoss.Web/bin/Release/net11.0/publish/wwwroot` from the root of a static HTTPS site with the `application/wasm` MIME type for WebAssembly. Once the service worker finishes caching the published client, you can reopen it without internet. Use a dedicated, trusted origin because its scripts and updates can read local data. The development build does not cache the client.
 
 ## Android
 
 The Android app includes the published Blazor client inside a platform WebView. Local planning works from first launch without a server. Use a current Android System WebView.
 
-Build from Linux with JDK 17, Python 3, Android platform 36 and build tools 36.0.0. Set `JAVA_HOME` and `ANDROID_HOME` if needed.
+Build from Linux with JDK 17, Python 3, curl, sha256sum, Android platform 36 and build tools 36.0.0. Set `JAVA_HOME` and `ANDROID_HOME` if needed. The first build downloads checksum-pinned Java dependencies from Maven Central into the ignored `bin/dependencies` directory.
 
 ```bash
 ./OpenWeightLoss.Android/build.sh
@@ -29,13 +29,30 @@ Build from Linux with JDK 17, Python 3, Android platform 36 and build tools 36.0
 
 The output is `OpenWeightLoss.Android/bin/OpenWeightLoss.apk`. This is a debug-signed build for testing. The script uses `~/.android/debug.keystore` by default. Set `OPENWEIGHTLOSS_DEBUG_KEY` to reuse a specific debug key. Updates require the same signing key. Use your own release signing and a higher version code for distribution.
 
-## Optional sync
+## Sync a computer and Android phone
 
-Sign in or register to use the ASP.NET Core Identity service. For an empty account, choose whether to copy the local plan or start a separate one. An existing account opens its server plan. Signing out returns to the independent local copy. Account changes need a connection. Refresh the page or choose **Refresh synced data** to see changes from another device. Concurrent edits against an old version are rejected.
+1. Open both apps on the same Wi-Fi network. The computer can use Ethernet on the same LAN. Both devices must be able to reach each other. Guest Wi-Fi may block this.
+2. On the computer, open **Sync devices → Pair Android phone**. In the Android app, choose **Sync devices → Scan computer QR code**. Allow camera access. The QR expires in three minutes.
+3. Check the site address on the phone and compare the six digits on both screens. Approve only your own computer with a matching code. Allow local network access in the browser if prompted.
+4. If only one device has a plan, the other receives a copy. If both have plans, choose one or combine their histories under one goal on the computer. Check the preview before applying. Distinct entries with identical values count separately. Entries before the chosen start date are excluded. You can cancel and disconnect without replacing either copy.
 
-For Android, enter the HTTPS origin of your trusted deployment in the sign-in dialog. Host the API and web client on the same origin. The APK uses credentialed requests from `https://appassets.androidplatform.net`. Ensure the server sees HTTPS so it can issue the Android session cookie. The localhost preview is for development on this computer.
+The browser checks every four seconds while visible. The Android listener runs in the foreground on the phone's private Wi-Fi IPv4 address, TCP port 42761. Neither app needs internet to sync. Edits save immediately on each device. The computer merges entries by ID against the last shared version and asks about conflicting edits, deletions or schedule changes. Complete any open forms first. Use **Sync now** to retry.
 
-The server uses SQLite in the working directory by default. Set `ConnectionStrings__Postgres` to an Npgsql connection string to use PostgreSQL. Use an empty database dedicated to this app. The initial schema is created on startup. Switching providers does not transfer existing data. Preserve the database and ASP.NET Core data protection keys across restarts.
+**Connection options** lets you enter the phone address shown in the Android sync panel if the random `.local` hostname does not resolve. Clear an outdated address to go back to automatic discovery. If browser settings block direct requests, choose **Connect in local tab**, allow the popup and return to the main app. Keep that tab open while syncing. The phone page only relays pairing public data and encrypted packets. It should never request a password, a plan or a backup. Browser and network policies can also block this fallback.
+
+Each browser profile pairs with one phone. **Forget device** removes the local pairing key without deleting either plan. Forget the old pairing on both devices before pairing again. Appearance preferences stay local.
+
+### Privacy and backups
+
+The static site supplies app files only. The QR carries a temporary public key. The apps use Web Crypto P-256 ECDH, HKDF-SHA-256 and AES-GCM with a fresh single-use challenge for each exchange. The local HTTP connection can expose connection metadata such as device addresses and packet sizes. Plan contents travel encrypted. Device data and recovery copies live in IndexedDB, protected by your device and browser profile. Use separate profiles on shared computers.
+
+Under **Sync devices**, **Export backup** creates a private, unencrypted JSON file without pairing credentials. Keep a copy in a safe place before clearing site data, changing website addresses or uninstalling the APK. **Import backup** accepts JSON up to 4 MB. Check the preview before restoring. Restore disconnects the pair. **Recover previous plan** is a single local recovery slot saved before replacing or combining existing plans, resolving conflicts or restoring a backup.
+
+### Upgrade from the old account service
+
+Existing local plans migrate from localStorage on first launch at the same origin or after a signed APK upgrade. Old account plans were stored separately. **Before retiring the old deployment**, place `migration/export.html` in its published web root. Sign in to the old site, open `/export.html` in that profile and download the account plan. If the previous service worker displays the dashboard, force-reload the export URL. Keep the old database and server keys until exports have been verified.
+
+Open the new app and use **Sync devices → Import backup**. Export any separate local plan before restoring. To combine both histories, load one on each device and pair them. The static client cannot reach a retired account service.
 
 ## Settings
 
@@ -62,6 +79,10 @@ OPENWEIGHTLOSS_WORKBOOK="/path/to/workbook.xlsx" dotnet test OpenWeightLoss.Test
 
 The second command compares all 365 ideal daily values against the original workbook. The private workbook is neither shipped nor required at runtime.
 
-Run the chart navigation tests with Node.js 24 using `node OpenWeightLoss.Tests/chart-navigation.test.mjs`.
+Run the chart, addressing and encryption tests with Node.js 24 using `node --test OpenWeightLoss.Tests/*.test.mjs`.
 
-Inter, Lucide icons and Chart.js are bundled locally. Their license files are in `OpenWeightLoss.Web/wwwroot/vendor`.
+After building the APK, run `node OpenWeightLoss.Tests/device-sync.cjs` from the repository root with Playwright available to Node, `unzip`, JDK 17 and Chromium. Override `CHROMIUM` if needed. Set `OWL_BROWSER=firefox` or `OWL_BROWSER=webkit` for the corresponding Playwright engine. The harness serves the published APK assets on loopback, emulates the Android WebView bridge, decodes the QR using ZXing and runs the Java listener. It uses two isolated profiles and synthetic plans on ports 42761 and 42762.
+
+Before release, test the signed APK on physical Android with Chrome, Edge, Firefox and Safari using the real HTTPS site. Check camera approval and denial, mDNS and manual IP after reconnecting, local permissions, foreground and background transitions, the temporary tab, offline Wi-Fi with internet disconnected, and backup restore through the Android document picker.
+
+Inter, Lucide icons, qrcode-generator 2.0.4 and Chart.js are bundled locally. Their license files are in `OpenWeightLoss.Web/wwwroot/vendor`. Android library licenses are bundled from `OpenWeightLoss.Android/third-party.txt`.

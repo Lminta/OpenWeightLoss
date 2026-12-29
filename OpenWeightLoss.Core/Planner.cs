@@ -84,7 +84,12 @@ public static class Planner
             entry.Weight is double kg && !double.IsFinite(kg))
             throw new ArgumentException("Check your weight (25–600 kg) and calories (0–50,000).");
         plan.Entries.RemoveAll(e => e.Id == entry.Id);
-        if (entry.Weight != null || entry.Calories != null || entry.Activity != null) plan.Entries.Add(entry);
+        if (entry.Weight != null || entry.Calories != null || entry.Activity != null)
+        {
+            plan.Deleted.Remove(entry.Id);
+            plan.Entries.Add(entry);
+        }
+        else plan.Deleted.Add(entry.Id);
     }
 
     public static IEnumerable<Entry> Totals(Plan plan) =>

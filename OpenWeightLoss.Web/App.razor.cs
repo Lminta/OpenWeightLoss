@@ -1,8 +1,6 @@
-using System.Net.Http.Json;
 using System.Text.Json;
 using OpenWeightLoss.Core;
 using Microsoft.AspNetCore.Components;
-using Microsoft.AspNetCore.Components.WebAssembly.Http;
 using Microsoft.JSInterop;
 
 namespace OpenWeightLoss.Web;
@@ -10,16 +8,13 @@ namespace OpenWeightLoss.Web;
 public partial class App
 {
     [Inject] IJSRuntime Js { get; set; } = default!;
-    [Inject] HttpClient Http { get; set; } = default!;
     Plan plan = null!;
     Plan? local;
     List<Day> days = [];
     DateOnly today;
     Day day = null!;
     string tab = "Overview", popup = "", error = "", message = "";
-    string? email;
-    string username = "", password = "", server = "";
-    bool demo, busy, ready, android, register, renderChart, caloriesChart, import;
+    bool demo, busy, ready, android, renderChart, caloriesChart;
     bool darkTheme;
     string Mode => darkTheme ? "dark" : "light";
     static readonly (string Id, string Name)[] Palettes =
@@ -29,7 +24,6 @@ public partial class App
     ];
     string palette = Palettes[0].Id;
     bool acknowledged, eligible, medicalWarningAccepted;
-    bool SignedIn => email != null;
     bool showHistory => tab == "Logbook";
     int limit = 30;
     Entry draft = new(default, null, null);
@@ -46,7 +40,6 @@ public partial class App
     Goal GoalInput => new(age ?? 0, sex, height ?? 0, startWeight ?? 0, goalWeight ?? 0, today, finish, level, strategy);
     Assessment? preview;
     string issue = "";
-    string DateQuery => $"?today={today:yyyy-MM-dd}";
     static readonly string[] Tabs = ["Overview", "Logbook", "My plan"];
     static readonly string[] TabIcons = ["layout-dashboard", "notebook-pen", "target"];
     static readonly string[] Ranges = ["1W", "1M", "3M", "All"];
@@ -86,13 +79,12 @@ public partial class App
             var info = await Js.InvokeAsync<string[]>("openweightloss.init");
             today = DateOnly.ParseExact(info[0], "yyyy-MM-dd");
             android = info[1] == "apk";
-            server = info[2];
-            darkTheme = info[5] == "dark";
-            if (Palettes.Any(p => p.Id == info[6])) palette = info[6];
+            darkTheme = info[2] == "dark";
+            if (Palettes.Any(p => p.Id == info[3])) palette = info[3];
             finish = today.AddDays(120);
-            if (info[3] != "") local = JsonSerializer.Deserialize<Plan>(info[3]);
-            if (info[4] == "yes") await LoadSession();
-            else await UseLocal();
+            var json = await Js.InvokeAsync<string>("openweightloss.sync.start", DotNetObjectReference.Create(this));
+            if (json != "") local = JsonSerializer.Deserialize<Plan>(json);
+            await UseLocal();
         }
         catch (Exception ex) { error = "Couldn't open your plan. " + ex.Message; }
     }
@@ -111,22 +103,24 @@ public partial class App
 
     async Task UseLocal()
     {
-        email = null;
-        import = false;
-        await CallJs("openweightloss.signed", false);
         if (local != null)
         {
             var last = local.LastReview;
             var pending = local.Pending;
             Adjustments.Review(local, today);
-            if (last != local.LastReview || local.Pending != pending) await SaveLocal(local);
+            if (last != local.LastReview || JsonSerializer.Serialize(local.Pending) != JsonSerializer.Serialize(pending))
+            {
+                var updated = JsonSerializer.Deserialize<Plan>(JsonSerializer.Serialize(local))!;
+                updated.Version = Guid.NewGuid();
+                await SaveLocal(updated);
+            }
         }
         Display(local);
     }
 
     async Task SaveLocal(Plan updated)
     {
-        await CallJs("openweightloss.save", JsonSerializer.Serialize(updated));
+        await CallJs("openweightloss.sync.save", JsonSerializer.Serialize(updated), local?.Version.ToString() ?? "");
         local = updated;
     }
 
@@ -140,35 +134,6 @@ public partial class App
         renderChart = true;
     }
 
-    async Task<T> Send<T>(string route, object? body = null)
-    {
-        var address = android ? server.TrimEnd('/') + "/api/" : "api/";
-        var request = new HttpRequestMessage(body == null ? HttpMethod.Get : HttpMethod.Post, address + route);
-        if (body != null) request.Content = JsonContent.Create(body);
-        if (android) request.SetBrowserRequestCredentials(BrowserRequestCredentials.Include);
-        using var response = await Http.SendAsync(request);
-        if (!response.IsSuccessStatusCode)
-        {
-            var detail = await response.Content.ReadAsStringAsync();
-            throw new ApplicationException(response.StatusCode == System.Net.HttpStatusCode.Unauthorized
-                ? "Sign in again to continue." : detail.StartsWith('"') ? JsonSerializer.Deserialize<string>(detail) : "Couldn't sync. Check the server and try again.");
-        }
-        if (typeof(T) == typeof(bool)) return (T)(object)true;
-        return (await response.Content.ReadFromJsonAsync<T>())!;
-    }
-
-    async Task LoadSession()
-    {
-        var session = await Send<Session>("session" + DateQuery);
-        email = session.Email;
-        if (!SignedIn) { await UseLocal(); return; }
-        await CallJs("openweightloss.signed", true);
-        Display(session.Plan);
-        import = demo && local != null;
-        if (import) Open("Import");
-        else if (demo) Open("Create plan");
-    }
-
     async Task Run(Func<Task> action)
     {
         if (busy) return;
@@ -178,38 +143,6 @@ public partial class App
         catch (Exception ex) { error = ex.Message; }
         finally { busy = false; }
     }
-
-    Task SignIn() => Run(async () =>
-    {
-        if (android)
-        {
-            if (!Uri.TryCreate(server, UriKind.Absolute, out var uri) || uri.Scheme != "https" || uri.AbsolutePath != "/" ||
-                uri.UserInfo.Length + uri.Query.Length + uri.Fragment.Length > 0)
-                throw new ApplicationException("Enter your trusted OpenWeightLoss server's HTTPS origin.");
-            server = uri.GetLeftPart(UriPartial.Authority);
-            await CallJs("openweightloss.server", server);
-        }
-        await Send<bool>(register ? "register" : "login", new Credentials(username, password));
-        password = "";
-        Close();
-        await LoadSession();
-        if (!SignedIn) throw new ApplicationException("The session cookie was blocked. Check your server settings.");
-    });
-
-    Task SignOut() => Run(async () =>
-    {
-        await Send<bool>("logout", new { });
-        Close();
-        Navigate("Overview");
-        await UseLocal();
-    });
-
-    Task Upload() => Run(async () =>
-    {
-        Display(await Send<Plan>("plan/import" + DateQuery, local));
-        import = false;
-        Close();
-    });
 
     void Navigate(string value)
     {
@@ -229,11 +162,10 @@ public partial class App
             strategy = Strategy.Remaining;
             Preview();
         }
-        if (name == "Account") register = false;
         if (name == "Settings") strategy = plan.Goal.Strategy;
     }
 
-    void Close() { popup = error = password = ""; }
+    void Close() { popup = error = ""; }
     void Log(Entry? entry = null)
     {
         draft = entry ?? new(today, null, null, Time: TimeOnly.FromDateTime(DateTime.Now));
@@ -261,8 +193,8 @@ public partial class App
         if (!eligible) throw new ApplicationException("Confirm eligibility before creating your plan.");
         if (!medicalWarningAccepted) throw new ApplicationException("Read and accept the medical warning before creating your plan.");
         var input = new CreatePlan(GoalInput, acknowledged);
-        var created = SignedIn ? await Send<Plan>("plan", input) : Planner.Create(input);
-        if (!SignedIn) await SaveLocal(created);
+        var created = Planner.Create(input);
+        await SaveLocal(created);
         Close();
         Navigate("Overview");
         Display(created);
@@ -274,14 +206,9 @@ public partial class App
 
     Task Change(Edit edit) => Run(async () =>
     {
-        Plan updated;
-        if (SignedIn && !demo) updated = await Send<Plan>("plan/edit" + DateQuery, edit);
-        else
-        {
-            updated = JsonSerializer.Deserialize<Plan>(JsonSerializer.Serialize(plan))!;
-            Adjustments.Apply(updated, edit, today);
-            if (!demo) await SaveLocal(updated);
-        }
+        var updated = JsonSerializer.Deserialize<Plan>(JsonSerializer.Serialize(plan))!;
+        Adjustments.Apply(updated, edit, today);
+        if (!demo) await SaveLocal(updated);
         Close();
         var sample = demo;
         Display(updated);

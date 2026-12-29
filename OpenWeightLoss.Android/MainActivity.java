@@ -11,6 +11,7 @@ import java.io.IOException;
 public final class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
     private WebView web;
+    private PhoneBridge bridge;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -31,14 +32,15 @@ public final class MainActivity extends Activity {
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
+        bridge = new PhoneBridge(this,web);
+        web.addJavascriptInterface(bridge,"OwlAndroid");
         web.setWebChromeClient(new WebChromeClient());
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                return !HOST.equals(request.getUrl().getHost());
+                return true;
             }
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
-                if (!HOST.equals(request.getUrl().getHost())) return null;
+                if (!HOST.equals(request.getUrl().getHost()) || !"https".equals(request.getUrl().getScheme())) return missing();
                 String path = request.getUrl().getPath();
                 if (path == null || path.contains("..")) return missing();
                 String file = path.equals("/") ? "index.html" : path.substring(1);
@@ -66,11 +68,19 @@ public final class MainActivity extends Activity {
         if (file.endsWith(".png")) return "image/png";
         return "application/octet-stream";
     }
+    @Override protected void onResume() { super.onResume(); bridge.resume(); }
+    @Override public void onRequestPermissionsResult(int request, String[] names, int[] result) {
+        bridge.permissions(result);
+    }
+    @Override protected void onActivityResult(int request, int result, android.content.Intent data) {
+        bridge.result(request,result == RESULT_OK ? data : null);
+    }
     @Override protected void onPause() {
-        CookieManager.getInstance().flush();
+        bridge.pause();
         super.onPause();
     }
     @Override protected void onDestroy() {
+        bridge.destroy();
         web.destroy();
         super.onDestroy();
     }

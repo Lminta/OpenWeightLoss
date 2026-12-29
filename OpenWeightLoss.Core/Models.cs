@@ -42,6 +42,8 @@ public record Day(DateOnly Date, double Original, double Scheduled, double? Weig
 
 public class Plan
 {
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public HashSet<Guid> Deleted { get; set; } = [];
     public required Goal Goal { get; set; }
     public List<Entry> Entries { get; set; } = [];
     public List<Revision> Revisions { get; set; } = [];
@@ -59,5 +61,3 @@ public class Plan
 
 public record CreatePlan(Goal Goal, bool Acknowledged);
 public record Edit(Guid Version, Entry? Entry = null, Strategy? Strategy = null, bool? Accept = null);
-public record Credentials(string Email, string Password);
-public record Session(string? Email, Plan? Plan);

@@ -12,7 +12,7 @@ self.addEventListener('activate', event => event.waitUntil(
         .map(key => caches.delete(key))))));
 self.addEventListener('fetch', event => {
     const url = new URL(event.request.url);
-    if (url.origin !== location.origin || url.pathname.startsWith('/api/') || event.request.method !== 'GET') return;
+    if (url.origin !== location.origin || event.request.method !== 'GET') return;
     event.respondWith(caches.open(cacheKey).then(async cache =>
         await cache.match(event.request.mode === 'navigate' ? 'index.html' : event.request) || fetch(event.request)));
 });

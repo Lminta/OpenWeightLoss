@@ -1,6 +1,7 @@
+import { sync } from './sync.js';
 import { ChartWindow, bindNavigation } from './chart-navigation.js';
 
-const apk = location.hostname === 'appassets.androidplatform.net';
+const apk = !!window.OwlAndroid;
 if (!apk && 'serviceWorker' in navigator) navigator.serviceWorker.register('service-worker.js');
 let plot, viewport, handlers;
 const root = document.documentElement;
@@ -77,7 +78,8 @@ document.addEventListener('visibilitychange', () => {
     if (!document.hidden && opened !== localDate() && !document.querySelector('dialog')) location.reload();
 });
 window.openweightloss = {
-    init: () => [opened, apk ? 'apk' : 'web', localStorage.server || '', localStorage.plan || '', localStorage.synced || '', root.dataset.theme, root.dataset.palette],
+    sync,
+    init: () => [opened, apk ? 'apk' : 'web', root.dataset.theme, root.dataset.palette],
     theme(value, palette) {
         root.dataset.theme = value;
         root.dataset.palette = palette;
@@ -86,9 +88,6 @@ window.openweightloss = {
         themeBar.content = color('theme-bar');
         plot?.update();
     },
-    server: value => localStorage.server = value,
-    signed: value => localStorage.synced = value ? 'yes' : 'no',
-    save: json => localStorage.plan = json,
     dialog: show => {
         const modal = document.getElementById('modal');
         if (show && modal && !modal.open) modal.showModal();

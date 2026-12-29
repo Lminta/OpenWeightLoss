@@ -1,7 +1,7 @@
 @if (!ready)
 {
     <div class="loading"><svg class="mark" viewBox="0 0 64 64" width="48" aria-hidden="true"><use href="mark.svg#logo"/></svg>
-        @if (error != "") { <p>@error</p><button @onclick="() => Run(UseLocal)">Open local plan</button> }
+        @if (error != "") { <p>@error</p><button onclick="location.reload()">Reload</button> }
         else { <span>Opening OpenWeightLoss…</span> }
     </div>
     return;
@@ -26,7 +26,9 @@
             @if (demo) { <span class="demo">Sample data</span> }
             @modeSwitch
             <button class="settings" title="Settings" aria-label="Settings" @onclick='() => Open("Settings")'><Icon Name="settings" Size="20"/></button>
-            <button class="account" @onclick='() => Open("Account")'><Icon Name="circle-user-round" Size="21"/><span>@(SignedIn ? "Account" : "Sign in")</span></button>
+            <button class="account" title="@sync.Status" aria-label="Sync devices" @onclick='() => Open("Sync devices")'>
+                <Icon Name="refresh-cw" Size="19"/><span>@sync.Status</span>
+            </button>
         </div>
     </div>
 </header>
@@ -36,11 +38,11 @@
             @if (demo) { <span class="demo">Sample data</span> }
         </div></div>
         <div class="actions">
-            @if (demo) { <button class="secondary" @onclick='() => Open(import ? "Import" : "Create plan")'>@(import ? "Sync plan" : "Create plan")</button> }
+            @if (demo) { <button class="secondary" @onclick='() => Open("Create plan")'>Create plan</button> }
             <button class="primary" @onclick="() => Log()"><Icon Name="plus" Size="20"/>Log entry</button>
         </div>
     </div>
-    @if (error != "" && popup == "") { <p class="notice warn" role="alert">@error <button @onclick="() => Run(LoadSession)">Refresh</button></p> }
+    @if (error != "" && popup == "") { <p class="notice warn" role="alert">@error <button onclick="location.reload()">Reload</button></p> }
     @if (message != "") { <div role="status" class="notice">@message<button aria-label="Dismiss" @onclick='() => message = ""'><Icon Name="x"/></button></div> }
     @if (plan.Pending is { } pending)
     {
@@ -206,7 +208,6 @@
         </section>
     }
     <footer>Estimates for adults · @if (demo) { <span>Sample changes reset on reload.</span> }
-        else if (SignedIn) { <button @onclick="() => Run(LoadSession)">Refresh synced data</button> }
         else { <span>Saved on this device</span> }
         <button @onclick='() => Open("How it works")'>How it works</button>
     </footer>
@@ -214,7 +215,7 @@
 @if (popup != "")
 {
     <dialog id="modal" class="@(popup == "Settings" ? "preferences" : null)" aria-labelledby="dialog-title" @oncancel="Close">
-        <div class="spread"><h2 id="dialog-title">@(popup == "Account" && !SignedIn ? register ? "Create account" : "Sign in" : popup)</h2>
+        <div class="spread"><h2 id="dialog-title">@popup</h2>
             <button title="Close" aria-label="Close" @onclick="Close"><Icon Name="x"/></button>
         </div>
         @if (popup is "Log entry" or "Edit entry")
@@ -242,7 +243,7 @@
         else if (popup == "Create plan")
         {
             <form @onsubmit="Create" @onsubmit:preventDefault>
-                <p>@(SignedIn ? "Your plan will sync to your account." : "Your plan stays on this device. Sign in later to sync.")</p>
+                <p>Saved on this device. You can pair another device later.</p>
                 <div class="fields">
                     <label>Age<input type="number" required min="18" max="120" @bind="age" @bind:event="oninput" @bind:after="Preview" placeholder="Years"></label>
                     <label>Sex<select @bind="sex" @bind:after="Preview"><option>Female</option><option>Male</option></select></label>
@@ -313,31 +314,9 @@
             else
             { <button class="primary full" disabled="@busy" @onclick="() => Change(new(plan.Version, Strategy:strategy))">Save strategy</button> }
         }
-        else if (popup == "Account")
+        else if (popup == "Sync devices")
         {
-            @if (SignedIn)
-            {
-                <p>Signed in as @email</p>
-                <p>The local plan stays separate. Sign out to return to it.</p>
-                <button class="primary full" disabled="@busy" @onclick="SignOut">Sign out</button>
-            }
-            else
-            {
-                <form @onsubmit="SignIn" @onsubmit:preventDefault>
-                    <p>Sync across devices with an account. Your local history stays on this device unless you choose to copy it.</p>
-                    @if (android) { <label>Trusted OpenWeightLoss server<input type="url" required placeholder="https://your-server" @bind="server"></label> }
-                    <label>Email<input required type="email" autocomplete="username" @bind="username"></label>
-                    <label>Password<input required type="password" minlength="10" maxlength="256" placeholder="At least 10 characters" autocomplete="@(register ? "new-password" : "current-password")" @bind="password"></label>
-                    <button class="primary" disabled="@busy">@(register ? "Create account" : "Sign in")</button>
-                    <button class="link" type="button" @onclick='() => {register = !register; error = ""; }'>@(register ? "Already registered? Sign in" : "Create an account")</button>
-                </form>
-            }
-        }
-        else if (popup == "Import")
-        {
-            <p>Copy your local plan and @local?.Entries.Count entries into this empty account? The local copy will stay on this device. Future edits while signed in will sync to your account.</p>
-            <button class="primary full" disabled="@busy" @onclick="Upload">Copy to account</button>
-            <button class="link full" @onclick='() => Open("Create plan")'>Create a separate plan</button>
+            @SyncPanel
         }
         else if (popup == "How it works")
         {
@@ -351,4 +330,111 @@
         }
         @if (error != "") { <p class="warn" role="alert">@error</p> }
     </dialog>
+}
+
+@code {
+    RenderFragment SyncPanel => @<div class="syncPanel">
+        @if (restorePlan != null)
+        {
+            <h3>Restore this plan?</h3>
+            <p>@SyncEngine.Summary(restorePlan)</p>
+            <p>Restoring saves the current plan as a recovery copy and disconnects paired devices.</p>
+            <button class="primary" disabled="@busy" @onclick="Restore">Restore plan</button>
+            <button class="link" @onclick="() => restorePlan = null">Cancel</button>
+        }
+        else if (forget)
+        {
+            <p>Disconnect this device? Both plans will stay on their devices. Pair again to resume sync.</p>
+            <button class="danger" disabled="@busy" @onclick='() => SyncAction("forget")'>Forget device</button>
+            <button class="link" @onclick="() => forget = false">Cancel</button>
+        }
+        else if (proposal is { } preview)
+        {
+            <h3>Review changes</h3>
+            @if (preview.Plan == null || mode != "")
+            {
+                <p>Both devices have a plan. Choose which goal and history to keep.</p>
+                <label>Computer<small>@SyncEngine.Summary(computer!)</small></label>
+                <label>Phone<small>@SyncEngine.Summary(phone!)</small></label>
+                <select aria-label="Plan choice" value="@mode" @onchange='e => PreviewMerge(e.Value!.ToString()!)'>
+                    <option value="">Select a plan…</option>
+                    <option value="computer">Keep computer plan</option>
+                    <option value="phone">Keep phone plan</option>
+                    <option value="combine-computer">Combine histories · computer goal</option>
+                    <option value="combine-phone">Combine histories · phone goal</option>
+                </select>
+            }
+            @foreach (var conflict in preview.Conflicts.Where(c => c.Key != "plan"))
+            {
+                <label>@(conflict.Key == "schedule" ? "Schedule" : "Entry")
+                    <small>Computer · @conflict.Computer</small>
+                    <small>Phone · @conflict.Phone</small>
+                    <select value="@picks.GetValueOrDefault(conflict.Key)" @onchange="e => picks[conflict.Key] = e.Value!.ToString()!">
+                        <option value="">Choose a version…</option><option value="computer">Computer</option><option value="phone">Phone</option>
+                    </select>
+                </label>
+            }
+            @if (preview.Plan is not null)
+            {
+                var result = SyncEngine.Merge(ancestor,computer,phone,today,mode,picks);
+                <p class="summary">@SyncEngine.Summary(result.Plan!)</p>
+                @if (result.Excluded > 0) { <p class="warn">@result.Excluded entries before the selected start date will be excluded.</p> }
+                <small>Separate entries are retained even when their values match. Both devices save a recovery copy before syncing.</small>
+                <button class="primary" disabled="@(busy || result.Conflicts.Count != 0)" @onclick="ApplyMerge">Apply to both devices</button>
+            }
+            <button class="link" @onclick='() => SyncAction("forget")'>Cancel and disconnect</button>
+            @if (sync.Detail != "") { <small>@sync.Detail</small> }
+        }
+        else
+        {
+            @if (sync.Paired)
+            {
+                <strong>@sync.Status</strong>
+                @if (sync.Last != "") { <small>Last sync · @sync.Last</small> }
+                @if (android) { <p>Phone address · @sync.Address</p> }
+                <button class="primary" disabled="@busy" @onclick='() => SyncAction("syncNow")'>Sync now</button>
+            }
+            else if (sync.Code != "")
+            {
+                <p>@(android ? $"Only approve your own browser at {sync.Origin}. Check that the code matches before allowing access." : "Confirm only if your phone shows this code.")</p>
+                @if (android) { <small>Phone address · @sync.Address</small> }
+                <strong class="pairCode">@sync.Code</strong>
+                <button class="primary" disabled="@busy" @onclick='() => SyncAction("approve")'>@(android ? "Allow computer" : "Codes match · pair")</button>
+                <button class="link" @onclick='() => SyncAction("forget")'>Cancel</button>
+            }
+            else if (sync.Qr != "")
+            {
+                <p>On Android, open Sync devices and scan this code. Keep both apps on the same Wi-Fi.</p>
+                <img class="pairQr" src="@sync.Qr" alt="One-time pairing QR code"/>
+                <small>Expires after 3 minutes. Only scan with your own phone.</small>
+                <button class="link" @onclick='() => SyncAction("forget")'>Cancel pairing</button>
+            }
+            else
+            {
+                <p>Keep your plan on your devices. Pair once to sync over Wi-Fi while both apps are open.</p>
+                @if (android)
+                { <button class="primary" @onclick='() => SyncAction("scan")'>Scan computer QR code</button> }
+                else
+                { <button class="primary" disabled="@busy" @onclick='() => SyncAction("generate")'>Pair Android phone</button> }
+            }
+            @if (sync.Detail != "") { <small role="status">@sync.Detail</small> }
+            @if (sync.Paired) { <button class="link" @onclick="() => forget = true">Forget device</button> }
+            <section>
+                <strong>Local backup</strong>
+                <small>Backups contain private data in plain text. Keep your file safe.</small>
+                @if (!demo) { <button class="secondary" @onclick='() => SyncAction("download")'>Export backup</button> }
+                <button class="secondary" @onclick='() => SyncAction("choose")'>Import backup</button>
+                @if (sync.Backup)
+                { <button class="link" @onclick='() => SyncAction("recover")'>Recover previous plan</button> }
+            </section>
+        }
+        @if (restorePlan == null && !forget && !android && (sync.Paired || sync.Qr != "") && sync.Code == "")
+        {
+            <details><summary>Connection options</summary>
+                <label>Phone address (optional)<input placeholder="Automatic · 192.168.1.20" @bind="ip"/></label>
+                <button class="secondary full" @onclick='() => SyncAction("connect",ip,false)'>Try direct connection</button>
+                <button class="secondary full" @onclick='() => SyncAction("connect",ip,true)'>Connect in local tab</button>
+            </details>
+        }
+    </div>;
 }

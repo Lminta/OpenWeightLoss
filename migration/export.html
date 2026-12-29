@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Export OpenWeightLoss account</title>
+<h1>Export your account plan</h1>
+<p>Sign in to the old OpenWeightLoss site in this browser first. Keep this private JSON file safe. Import it under Sync devices in the new app.</p>
+<button>Download account plan</button><p role="alert"></p>
+<script>
+document.querySelector('button').onclick = async () => {
+    try {
+        const now = new Date();
+        const day = new Date(+now - now.getTimezoneOffset()*60000).toISOString().slice(0,10);
+        const r = await fetch('/api/session?today='+day, {cache:'no-store',redirect:'error'});
+        if (!r.ok) throw Error('Could not load account.');
+        const {plan} = await r.json();
+        if (!plan) throw Error('Sign in to an account with a plan first.');
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(new Blob([JSON.stringify(plan)],{type:'application/json'}));
+        link.download = 'OpenWeightLoss-account.json';
+        link.click();
+        setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+    } catch(e) { document.querySelector('[role=alert]').textContent = e.message; }
+};
+</script>
+</html>

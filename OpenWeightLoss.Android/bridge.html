@@ -1,0 +1,22 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>OpenWeightLoss connection</title>
+<style>body{font:1rem system-ui;margin:12vh auto;max-width:32rem;padding:1rem;color:#184438;background:#eff8f4}</style>
+<h1>Phone connection</h1>
+<p>Return to OpenWeightLoss and leave this tab open while syncing. You can close it when you finish.</p>
+<script>
+window.onmessage = e => {
+    if (e.origin !== 'ORIGIN_PLACEHOLDER' || e.data !== 'owl-link' || !e.ports[0]) return;
+    const port = e.ports[0];
+    port.onmessage = async ({data:{id,body,close}}) => {
+        if (close) return window.close();
+        try {
+            const r = await fetch('/exchange', {method:'POST', body, credentials:'omit', redirect:'error'});
+            if (r.ok) return port.postMessage({id,reply:await r.text()});
+        } catch {}
+        port.postMessage({id});
+    };
+    port.postMessage('ready');
+};
+</script>

@@ -207,3 +207,11 @@ form .notice,.summary{margin:0}
  .timeline>div{gap:2px}
  .timeline [data-nav=today]{padding:0 6px;margin-right:2px}
 }
+.syncPanel,.syncPanel section{display:grid;gap:14px;line-height:1.5;overflow-wrap:anywhere}
+.syncPanel section{border-top:1px solid var(--line);padding-top:18px;margin-top:6px;gap:10px}
+.syncPanel h3{margin:0}
+.syncPanel summary{cursor:pointer;font-weight:550;color:var(--accent)}
+.syncPanel details label{margin-top:12px}
+.syncPanel .pairQr{width:min(100%,270px);justify-self:center;image-rendering:pixelated;border-radius:8px}
+.syncPanel .pairCode{text-align:center;letter-spacing:6px;font-size:28px;font-variant-numeric:tabular-nums}
+@media(min-width:801px) and (max-width:1170px){.account span{display:none}}
