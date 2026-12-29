@@ -14,7 +14,8 @@ public partial class App
     DateOnly today;
     Day day = null!;
     string tab = "Overview", popup = "", error = "", message = "";
-    bool demo, busy, ready, android, renderChart, caloriesChart;
+    bool demo, exploringDemo, busy, ready, android, renderChart, caloriesChart;
+    bool showWelcome => demo && !exploringDemo;
     bool darkTheme;
     string Mode => darkTheme ? "dark" : "light";
     static readonly (string Id, string Name)[] Palettes =
@@ -41,6 +42,7 @@ public partial class App
     Goal GoalInput => new(age ?? 0, sex, height ?? 0, startWeight ?? 0, goalWeight ?? 0, today, finish, level, strategy);
     Assessment? preview;
     string issue = "";
+    const string GitHubUrl = "https://github.com/Lminta/OpenWeightLoss";
     static readonly string[] Tabs = ["Overview", "Logbook", "My plan"];
     static readonly string[] TabIcons = ["layout-dashboard", "notebook-pen", "target"];
     static readonly string[] Ranges = ["1W", "1M", "3M", "All"];
@@ -155,6 +157,12 @@ public partial class App
         renderChart = true;
     }
 
+    void ExploreDemo()
+    {
+        exploringDemo = true;
+        Navigate("Overview");
+    }
+
     void Open(string name)
     {
         popup = name;
@@ -252,7 +260,7 @@ public partial class App
 
     async Task RenderPage()
     {
-        if (renderChart && ready && tab != "Logbook")
+        if (renderChart && ready && !showWelcome && tab != "Logbook")
         {
             renderChart = false;
             await CallJs("openweightloss.chart", days, caloriesChart, plan.Revisions.Count > 0,

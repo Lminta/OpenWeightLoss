@@ -1,7 +1,11 @@
 <svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
 <g id="logo">
-<rect width="64" height="64" rx="18" fill="var(--accent, #3760bf)"/>
-<path d="M13 39 26 24l10 11 14-16M24 48l12-13" fill="none" stroke="var(--primary-text, white)" stroke-linecap="round" stroke-linejoin="round" stroke-width="6"/>
-<path d="M40 19h10v10" fill="none" stroke="var(--surface, #e1e2e7)" stroke-linecap="round" stroke-linejoin="round" stroke-width="6"/>
+<rect width="64" height="64" rx="16" fill="var(--accent, #315bb7)"/>
+<path d="M14 30a18 18 0 0 1 36 0c0 1.9-1.6 3.5-3.5 3.5h-29c-1.9 0-3.5-1.6-3.5-3.5Z" fill="var(--primary-text, #fff)"/>
+<path d="M21.5 29a10.5 10.5 0 0 1 21 0" fill="none" stroke="var(--accent, #315bb7)" stroke-width="2.4" stroke-linecap="round" opacity=".28"/>
+<path d="M32 32 24.5 20.5" stroke="var(--accent, #315bb7)" stroke-width="4.2" stroke-linecap="round"/>
+<circle cx="32" cy="32" r="3.6" fill="var(--accent, #315bb7)"/>
+<rect x="14" y="40.5" width="14" height="11.5" rx="4" fill="var(--primary-text, #fff)" opacity=".28"/>
+<rect x="36" y="40.5" width="14" height="11.5" rx="4" fill="var(--primary-text, #fff)" opacity=".28"/>
 </g>
 </svg>

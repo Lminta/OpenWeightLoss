@@ -15,15 +15,18 @@
 <header>
     <div class="wrap bar">
         <button class="brand" @onclick='() => Navigate("Overview")'><svg class="mark" viewBox="0 0 64 64" width="36" aria-hidden="true"><use href="mark.svg#logo"/></svg>OpenWeightLoss</button>
-        <nav>
-            @for (int i = 0; i < Tabs.Length; i++)
-            {
-                var item = Tabs[i];
-                <button class="@(tab == item ? "active" : "")" @onclick="() => Navigate(item)"><Icon Name="@TabIcons[i]" Size="18"/>@item</button>
-            }
-        </nav>
+        @if (!showWelcome)
+        {
+            <nav>
+                @for (int i = 0; i < Tabs.Length; i++)
+                {
+                    var item = Tabs[i];
+                    <button class="@(tab == item ? "active" : "")" @onclick="() => Navigate(item)"><Icon Name="@TabIcons[i]" Size="18"/>@item</button>
+                }
+            </nav>
+        }
         <div class="tools">
-            @if (demo) { <span class="demo">Sample data</span> }
+            @if (demo && !showWelcome) { <span class="demo">Sample data</span> }
             @modeSwitch
             <button class="settings" title="Settings" aria-label="Settings" @onclick='() => Open("Settings")'><Icon Name="settings" Size="20"/></button>
             <button class="account" title="@sync.Status" aria-label="Sync devices" @onclick='() => Open("Sync devices")'>
@@ -32,15 +35,55 @@
         </div>
     </div>
 </header>
+@if (showWelcome)
+{
+    <main class="wrap welcome">
+        @if (error != "" && popup == "") { <p class="notice warn" role="alert">@error <button onclick="location.reload()">Reload</button></p> }
+        <section class="welcomeCard">
+            <div class="welcomeBody">
+                <svg class="mark" viewBox="0 0 64 64" width="60" aria-hidden="true"><use href="mark.svg#logo"/></svg>
+                <h1>Welcome to OpenWeightLoss</h1>
+                <p class="lead">Create a personalized weight-loss schedule, log meals and activity, and follow your daily calorie target — stored privately on this device.</p>
+                <div class="welcomeActions">
+                    <button class="primary" @onclick='() => Open("Create plan")'><Icon Name="target" Size="20"/>Create my schedule</button>
+                    <button class="secondary" @onclick="ExploreDemo"><Icon Name="layout-dashboard" Size="20"/>Explore sample data</button>
+                </div>
+                <button class="link" @onclick='() => Open("Sync devices")'><Icon Name="refresh-cw" Size="15"/>Sync another device or import a backup</button>
+            </div>
+            <svg class="hills" viewBox="0 0 390 163" aria-hidden="true"><use href="hills.svg#landscape"/></svg>
+        </section>
+        <div class="welcomeGrid">
+            <section class="welcomeFeature">
+                <div class="row"><span class="badge orange"><Icon Name="flame"/></span>Daily calorie target</div>
+                <p>Estimates your daily maintenance from your profile and adjusts today’s budget for logged food and extra activity.</p>
+            </section>
+            <section class="welcomeFeature">
+                <div class="row"><span class="badge"><Icon Name="trending-down"/></span>Adaptive weekly schedule</div>
+                <p>Compares your 7-day trend against your planned curve and suggests adjustments whenever your pace shifts.</p>
+            </section>
+            <section class="welcomeFeature">
+                <div class="row"><span class="badge purple"><Icon Name="github"/></span>Open source and private</div>
+                <p>No account or cloud required. Everything stays on this device, and the full source code is open on GitHub.</p>
+                <a class="link" href="@GitHubUrl" target="_blank" rel="noopener noreferrer"><Icon Name="github" Size="15"/>Lminta/OpenWeightLoss</a>
+            </section>
+        </div>
+        <footer>Estimates for adults · Saved on this device ·
+            <button @onclick='() => Open("How it works")'>How it works</button> ·
+            <a href="@GitHubUrl" target="_blank" rel="noopener noreferrer"><Icon Name="github" Size="14"/>GitHub</a>
+        </footer>
+    </main>
+}
+else
+{
 <main class="wrap">
     <div class="title">
         <div><h1>@tab</h1><div class="today">@today.ToString("dddd, MMMM d, yyyy")
             @if (demo) { <span class="demo">Sample data</span> }
         </div></div>
         <div class="actions">
-            @if (demo) { <button class="secondary" @onclick='() => Open("Create plan")'>Create plan</button> }
-            <button class="primary" @onclick="() => Log()"><Icon Name="utensils" Size="18"/>Log meal</button>
-            <button class="secondary" @onclick="() => Log(workout:true)"><Icon Name="footprints" Size="18"/>Log activity</button>
+            @if (demo) { <button class="primary" @onclick='() => Open("Create plan")'>Create plan</button> }
+            <button class="primary" @onclick="() => Log()"><Icon Name="utensils" Size="20"/>Log meal</button>
+            <button class="primary" @onclick="() => Log(workout:true)"><Icon Name="footprints" Size="20"/>Log activity</button>
         </div>
     </div>
     @if (error != "" && popup == "") { <p class="notice warn" role="alert">@error <button onclick="location.reload()">Reload</button></p> }
@@ -210,10 +253,12 @@
         </section>
     }
     <footer>Estimates for adults · @if (demo) { <span>Sample changes reset on reload.</span> }
-        else { <span>Saved on this device</span> }
-        <button @onclick='() => Open("How it works")'>How it works</button>
+        else { <span>Saved on this device</span> } ·
+        <button @onclick='() => Open("How it works")'>How it works</button> ·
+        <a href="@GitHubUrl" target="_blank" rel="noopener noreferrer"><Icon Name="github" Size="14"/>GitHub</a>
     </footer>
 </main>
+}
 @if (popup != "")
 {
     <dialog id="modal" class="@(popup == "Settings" ? "preferences" : null)" aria-labelledby="dialog-title" @oncancel="Close">
@@ -332,20 +377,23 @@
             {
                 <button class="secondary full" disabled="@busy" @onclick="OpenHealth"><Icon Name="activity"/>Health Connect</button>
             }
-            <h3 class="adjustments">Weekly adjustments</h3>
-            <p>After three days of weigh-ins, the planner can adjust your schedule each week. Goal date changes always need your approval.</p>
-            @foreach (var s in Enum.GetValues<Strategy>())
+            @if (!showWelcome)
             {
-                var example = Adjustments.Preview(plan, today, s);
-                <button class="option @(strategy == s ? "chosen" : "")" aria-pressed="@(strategy == s ? "true" : "false")" disabled="@busy" @onclick="() => strategy=s">
-                    <strong>@Strategies[(int)s]</strong>
-                    <small>@(s == Strategy.Remaining ? "Spread the difference across the days left." :
-                        s == Strategy.Week ? "Rejoin the curve in the next seven days, up to maintenance." :
-                        "Keep the pace and suggest an earlier or later finish.")</small>
-                    @if (example != null) { <small>Projected finish · @Date(example.Revision.Finish)</small> }
-                </button>
+                <h3 class="adjustments">Weekly adjustments</h3>
+                <p>After three days of weigh-ins, the planner can adjust your schedule each week. Goal date changes always need your approval.</p>
+                @foreach (var s in Enum.GetValues<Strategy>())
+                {
+                    var example = Adjustments.Preview(plan, today, s);
+                    <button class="option @(strategy == s ? "chosen" : "")" aria-pressed="@(strategy == s ? "true" : "false")" disabled="@busy" @onclick="() => strategy=s">
+                        <strong>@Strategies[(int)s]</strong>
+                        <small>@(s == Strategy.Remaining ? "Spread the difference across the days left." :
+                            s == Strategy.Week ? "Rejoin the curve in the next seven days, up to maintenance." :
+                            "Keep the pace and suggest an earlier or later finish.")</small>
+                        @if (example != null) { <small>Projected finish · @Date(example.Revision.Finish)</small> }
+                    </button>
+                }
             }
-            @if (strategy == plan.Goal.Strategy)
+            @if (showWelcome || strategy == plan.Goal.Strategy)
             { <button class="primary full" @onclick="Close">Done</button> }
             else
             { <button class="primary full" disabled="@busy" @onclick="() => Change(new(plan.Version, Strategy:strategy))">Save strategy</button> }
@@ -390,6 +438,7 @@
             <p>Each day's latest weight feeds a seven-day average. The weekly review uses the median gap from the corresponding plan dates and ignores differences below 0.25% of trend weight.</p>
             <p>The planner flags loss above 2% per week and withholds budgets at or below 1,200 kcal. These screening limits cannot establish whether an individual plan is safe.</p>
             <p>Dates and the original schedule stay visible under My plan. Local storage is specific to this browser or app and is lost if you clear its data.</p>
+            <p>OpenWeightLoss is open source. View the source code, report issues or follow updates on <a class="link" href="@GitHubUrl" target="_blank" rel="noopener noreferrer"><Icon Name="github" Size="15"/>GitHub (Lminta/OpenWeightLoss)</a>.</p>
         }
         @if (error != "") { <p class="warn" role="alert">@error</p> }
     </dialog>
@@ -491,8 +540,9 @@
             <section>
                 <strong>Local backup</strong>
                 <small>Backups contain private data in plain text. Keep your file safe.</small>
-                @if (!demo) { <button class="secondary" @onclick='() => SyncAction("download")'>Export backup</button> }
-                <button class="secondary" @onclick='() => SyncAction("choose")'>Import backup</button>
+                <button class="secondary" disabled="@(busy || demo)" title="@(demo ? "Create a plan first to export a backup." : null)" @onclick='() => SyncAction("download")'>Export backup</button>
+                @if (demo) { <small>Create a plan first to export a backup.</small> }
+                <button class="secondary" disabled="@busy" @onclick='() => SyncAction("choose")'>Import backup</button>
                 @if (sync.Backup)
                 { <button class="link" @onclick='() => SyncAction("recover")'>Recover previous plan</button> }
             </section>

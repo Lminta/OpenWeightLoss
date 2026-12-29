@@ -288,6 +288,7 @@ export const sync = {
     scan:() => native.scan(),
     recover:() => invoke('PreviewRestore',state().backup),
     download() {
+        if (!state().plan) throw Error('Create a plan first to export a backup.');
         if (native) return native.saveFile(state().plan);
         const link = document.createElement('a');
         link.download = 'OpenWeightLoss.json';

@@ -44,11 +44,21 @@ with zipfile.ZipFile(work/'app.apk','a',zipfile.ZIP_DEFLATED) as apk:
             apk.write(f,'assets/'+f.relative_to(assets).as_posix())
 PY
 "$tools/zipalign" -f 4 "$work/app.apk" "$work/aligned.apk"
-key="${OPENWEIGHTLOSS_DEBUG_KEY:-$HOME/.android/debug.keystore}"
-if [[ ! -f "$key" ]]; then
-    mkdir -p "$(dirname "$key")"
-    keytool -genkeypair -keystore "$key" -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname 'CN=Android Debug,O=Android,C=US'
+if [[ -n "${OPENWEIGHTLOSS_KEYSTORE:-}" ]]; then
+    : "${OPENWEIGHTLOSS_STORE_PASS:?Set OPENWEIGHTLOSS_STORE_PASS when OPENWEIGHTLOSS_KEYSTORE is set}"
+    export OPENWEIGHTLOSS_KEY_PASS="${OPENWEIGHTLOSS_KEY_PASS:-$OPENWEIGHTLOSS_STORE_PASS}"
+    sign_args=(--ks "$OPENWEIGHTLOSS_KEYSTORE" --ks-pass env:OPENWEIGHTLOSS_STORE_PASS --key-pass env:OPENWEIGHTLOSS_KEY_PASS)
+    if [[ -n "${OPENWEIGHTLOSS_KEY_ALIAS:-}" ]]; then sign_args+=(--ks-key-alias "$OPENWEIGHTLOSS_KEY_ALIAS"); fi
+    "$tools/apksigner" sign "${sign_args[@]}" --out "$out/OpenWeightLoss.apk" "$work/aligned.apk"
+    "$tools/apksigner" verify --verbose "$out/OpenWeightLoss.apk"
+    echo "Release-signed APK: $out/OpenWeightLoss.apk"
+else
+    key="${OPENWEIGHTLOSS_DEBUG_KEY:-$HOME/.android/debug.keystore}"
+    if [[ ! -f "$key" ]]; then
+        mkdir -p "$(dirname "$key")"
+        keytool -genkeypair -keystore "$key" -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname 'CN=Android Debug,O=Android,C=US'
+    fi
+    "$tools/apksigner" sign --ks "$key" --ks-pass pass:android --key-pass pass:android --out "$out/OpenWeightLoss.apk" "$work/aligned.apk"
+    "$tools/apksigner" verify --verbose "$out/OpenWeightLoss.apk"
+    echo "Debug-signed APK: $out/OpenWeightLoss.apk"
 fi
-"$tools/apksigner" sign --ks "$key" --ks-pass pass:android --key-pass pass:android --out "$out/OpenWeightLoss.apk" "$work/aligned.apk"
-"$tools/apksigner" verify --verbose "$out/OpenWeightLoss.apk"
-echo "Debug-signed APK: $out/OpenWeightLoss.apk"

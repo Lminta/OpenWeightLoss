@@ -1,0 +1,75 @@
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure GitHub Pages
+        id: pages
+        uses: actions/configure-pages@v5
+
+      - name: Setup .NET 11
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.x'
+
+      - name: Run tests
+        run: dotnet test OpenWeightLoss.Tests -c Release
+
+      - name: Set base href for GitHub Pages
+        env:
+          BASE_PATH: ${{ steps.pages.outputs.base_path }}
+        run: |
+          base_href="${BASE_PATH%/}/"
+          python3 - "$base_href" <<'PY'
+          from pathlib import Path
+          import sys
+          p = Path("OpenWeightLoss.Web/wwwroot/index.html")
+          text = p.read_text(encoding="utf-8")
+          updated = text.replace('<base href="/">', f'<base href="{sys.argv[1]}">', 1)
+          assert updated != text or sys.argv[1] == "/", "Expected <base href=\"/\"> in index.html"
+          p.write_text(updated, encoding="utf-8")
+          print("Set base href to", sys.argv[1])
+          PY
+
+      - name: Publish Blazor WebAssembly app
+        run: dotnet publish OpenWeightLoss.Web -c Release -o publish
+
+      - name: Prepare static Pages output
+        run: |
+          touch publish/wwwroot/.nojekyll
+          cp publish/wwwroot/index.html publish/wwwroot/404.html
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: publish/wwwroot
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
