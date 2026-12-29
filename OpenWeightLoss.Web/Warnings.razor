@@ -1,0 +1,11 @@
+<div>
+    @if (Check.Impossible) { <p>This date requires a deficit at least as high as estimated energy expenditure. Choose a later date.</p> }
+    @if (Check.Rapid) { <p>Dangerously fast pace above 2% of body weight in a week. Choose a slower pace and consult a clinician.</p> }
+    else if (Check.WeeklyKg > 1) { <p>This pace exceeds 1 kg per week. Consider taking more time.</p> }
+    @if (Check.LowIntake) { <p>The estimated intake falls too low for this planner.</p> }
+    @if (Check.TrackingOnly)
+    {
+        <p>Calorie targets are withheld. @(Check.Alternative is DateOnly date ? $"Earliest date within the planner’s limits is {date:MMM d, yyyy}." : "Try a smaller goal or ask a clinician for guidance.")</p>
+    }
+</div>
+@code { [Parameter, EditorRequired] public Assessment Check { get; set; } = default!; }

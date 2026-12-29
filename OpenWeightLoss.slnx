@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="OpenWeightLoss.Core/OpenWeightLoss.Core.csproj" />
+  <Project Path="OpenWeightLoss.Api/OpenWeightLoss.Api.csproj" />
+  <Project Path="OpenWeightLoss.Web/OpenWeightLoss.Web.csproj" />
+  <Project Path="OpenWeightLoss.Tests/OpenWeightLoss.Tests.csproj" />
+</Solution>

@@ -1,0 +1,21 @@
+<svg viewBox="0 0 390 163" xmlns="http://www.w3.org/2000/svg" fill="none">
+<defs>
+ <linearGradient id="hill" x1="0" x2=".3" y2="1"><stop stop-color="#74c8aa"/><stop offset="1" stop-color="#36a88b"/></linearGradient>
+ <linearGradient id="front" x1="0" x2=".4" y2="1"><stop stop-color="#238c76"/><stop offset="1" stop-color="#126454"/></linearGradient>
+ <path id="tree" d="M0 0 -6 14 -3 13 -8 22 -5 21 -10 31H-1V36H1V31H10L5 21 8 22 3 13 6 14Z"/>
+</defs>
+<circle cx="87" cy="79" r="32" fill="#ffda83"/>
+<path d="M36 52h40m-25-6h13m47 17h39m-27-5h19M333 39h42m-32-6h17" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".78"/>
+<path d="M0 95 28 74 37 76 60 69 111 94 164 55 178 62 190 57 232 84 287 53 324 76 390 44V163H0Z" fill="#b0e0cb"/>
+<path d="m135 76 29-21 14 7 12-5 24 16-27-9-12 5-12-6Z" fill="#f4fff5"/>
+<path d="M0 102Q48 76 98 95T219 88Q283 43 310 47T390 82V163H0Z" fill="url(#hill)"/>
+<path d="M304 49V9" stroke="#164f41" stroke-width="2.3" stroke-linecap="round"/>
+<path d="M305 11q8-4 16 0t17 0l-7 9 5 8q-8 3-17-1t-14 0Z" fill="#ff9652"/>
+<path d="M0 72Q46 79 116 116T260 132Q353 72 390 89V163H0Z" fill="#3b9e82"/>
+<path d="M0 121Q89 154 176 123T311 99Q363 97 390 79V163H0Z" fill="url(#front)"/>
+<path d="M303 49Q258 64 289 73T241 97Q185 108 236 119T193 164H121Q242 137 210 125Q164 107 231 94T284 76Q251 61 303 49Z" fill="#fff0be"/>
+<g fill="#147460"><use href="#tree" transform="translate(35 75) scale(.8)"/><use href="#tree" transform="translate(52 72)"/><use href="#tree" transform="translate(70 91) scale(.6)"/><use href="#tree" transform="translate(357 67) scale(.8)"/><use href="#tree" transform="translate(372 53) scale(1.2)"/></g>
+<path d="M0 118Q81 116 161 163H0ZM255 163Q319 118 390 112V163Z" fill="#0d584c"/>
+<g fill="#0d584c"><use href="#tree" transform="translate(10 72) scale(1.6)"/><use href="#tree" transform="translate(34 96)"/><use href="#tree" transform="translate(332 94)"/><use href="#tree" transform="translate(350 74) scale(1.5)"/><use href="#tree" transform="translate(382 83) scale(1.2)"/></g>
+<path d="M114 33q4-1 7 3 2-5 6-5m-28 9q4-1 6 2 2-4 5-4" stroke="#458573" stroke-width="1.6" stroke-linecap="round"/>
+</svg>

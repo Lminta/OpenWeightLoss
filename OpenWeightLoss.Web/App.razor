@@ -1,0 +1,300 @@
+@if (!ready)
+{
+    <div class="loading"><img width="48" src="mark.svg" alt="">
+        @if (error != "") { <p>@error</p><button @onclick="() => Run(UseLocal)">Open local plan</button> }
+        else { <span>Opening OpenWeightLoss…</span> }
+    </div>
+    return;
+}
+<header>
+    <div class="wrap bar">
+        <button class="brand" @onclick='() => Navigate("Overview")'><img src="mark.svg" width="36" alt="">OpenWeightLoss</button>
+        <nav>
+            @for (int i = 0; i < Tabs.Length; i++)
+            {
+                var item = Tabs[i];
+                <button class="@(tab == item ? "active" : "")" @onclick="() => Navigate(item)"><Icon Name="@TabIcons[i]" Size="18"/>@item</button>
+            }
+        </nav>
+        <div class="tools">
+            @if (demo) { <span class="demo">Sample data</span> }
+            <button class="account" @onclick='() => Open("Account")'><Icon Name="circle-user-round" Size="21"/>@(SignedIn ? "Account" : "Sign in")</button>
+        </div>
+    </div>
+</header>
+<main class="wrap">
+    <div class="title">
+        <div><h1>@tab</h1><div class="today">@today.ToString("dddd, MMMM d, yyyy")</div></div>
+        <div class="actions">
+            @if (demo) { <button class="secondary" @onclick='() => Open(import ? "Import" : "Create plan")'>@(import ? "Sync plan" : "Create plan")</button> }
+            <button class="primary" @onclick="() => Log()"><Icon Name="plus" Size="20"/>Log entry</button>
+        </div>
+    </div>
+    @if (error != "" && popup == "") { <p class="notice warn" role="alert">@error <button @onclick="() => Run(LoadSession)">Refresh</button></p> }
+    @if (message != "") { <div role="status" class="notice">@message<button aria-label="Dismiss" @onclick='() => message = ""'><Icon Name="x"/></button></div> }
+    @if (plan.Pending is { } pending)
+    {
+        <section class="notice proposal">
+            <div><strong>Review schedule change</strong><p>@pending.Reason
+                @if (pending.Revision.Finish != plan.Current.Finish)
+                { <span>Change the goal date from @Date(plan.Current.Finish) to @Date(pending.Revision.Finish)?</span> }
+                else { <span>Keep @Date(pending.Revision.Finish) and spread the correction?</span> }
+            </p></div>
+            <div class="actions"><button class="secondary" disabled="@busy" @onclick="() => Change(new(plan.Version, Accept:false))">Keep plan</button>
+            <button class="primary" disabled="@busy" @onclick="() => Change(new(plan.Version, Accept:true))">Accept</button></div>
+        </section>
+    }
+    @if (Planner.Assess(plan.Goal, plan.Current) is { TrackingOnly:true } assessment)
+    { <div class="notice warn"><Warnings Check="assessment" /></div> }
+    @if (FastTrend)
+    {
+        <p class="notice warn">Your average weight dropped by more than 2% in a week. Calorie targets are paused. Check your measurements and talk to a clinician before continuing.</p>
+    }
+    @if (tab == "Overview")
+    {
+        <div class="metrics">
+            <section class="metric">
+                <div class="row"><span class="badge orange"><Icon Name="flame"/></span>Today's intake</div>
+                <div class="number">@Kcal(Budget)<small> kcal</small></div>
+                <div class="foot">@(Budget == null ? "No active calorie target" : "Recommended today")</div>
+                @if (Budget is int budget)
+                {
+                    <div class="ring" style="--pct:@(Math.Clamp((day.Calories??0)*100d/budget,0,100))%">
+                        <strong>@Kcal(day.Calories ?? 0)</strong><span>eaten</span>
+                    </div>
+                }
+            </section>
+            <section class="metric">
+                <div class="row"><span class="badge"><Icon Name="weight"/></span>Current weight</div>
+                <div class="number">@LastWeight.ToString("0.0")<small> kg</small></div>
+                <div class="foot">
+                @if (WeekDelta is double delta)
+                { <span class="change"><Icon Name="@(delta <= 0 ? "arrow-down-right" : "arrow-up-right")" Size="15"/>@Math.Abs(delta).ToString("0.0") kg</span><span>vs last week</span> }
+                else { <span>Latest weigh-in</span> }
+                </div>
+                @if (plan.Entries.Count(e => e.Weight != null) > 1)
+                {
+                    <svg class="spark" viewBox="0 0 102 44" aria-hidden="true">
+                        <defs><linearGradient id="fade" x2="0" y2="1"><stop stop-color="#27b68c" stop-opacity=".24"/><stop offset="1" stop-color="#27b68c" stop-opacity="0"/></linearGradient></defs>
+                        <polygon points="0,44 @Sparkline 102,44" fill="url(#fade)"/>
+                        <polyline points="@Sparkline" stroke="#109875" stroke-width="2.4" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+                    </svg>
+                }
+            </section>
+            <section class="metric goal">
+                <div class="row"><span class="badge purple"><Icon Name="target"/></span>Goal progress</div>
+                <div class="number">@Num(Lost)<small> kg @(Lost < 0 ? "change" : "lost")</small><b>@Percent%</b></div>
+                <div class="track"><i style="width:@Percent%"></i></div>
+                <div class="foot"><span>Start @Num(plan.Goal.Weight) kg</span><span>Goal @Num(plan.Goal.Target) kg</span></div>
+            </section>
+        </div>
+    }
+    @if (!showHistory)
+    {
+        <div class="grid">
+            <section class="plot">
+                <div class="spread">
+                    <h2>@(caloriesChart ? "Calorie intake" : "Weight progress")</h2>
+                    <div class="switch">
+                        @foreach (var r in Ranges)
+                        { <button class="@(r == range ? "selected" : "")" @onclick="() => {range = r; renderChart = true;}">@r</button> }
+                    </div>
+                </div>
+                <div class="chart"><canvas id="progress" role="img" aria-label="Progress over time"></canvas></div>
+                <div id="legend"></div>
+                <button class="chartType" @onclick="() => {caloriesChart = !caloriesChart; renderChart = true;}">
+                    <Icon Name="chart-line" Size="16"/>@(caloriesChart ? "Weight" : "Calories")</button>
+            </section>
+            <section class="schedule">
+                <div class="spread"><h2>Your schedule</h2><button title="Adjustment settings" aria-label="Adjustment settings" @onclick='() => Open("Adjustments")'><Icon Name="sliders-horizontal"/></button></div>
+                <div class="status"><Icon Name="circle-check" Size="16"/>@Status</div>
+                <div class="scheduleRow"><Icon Name="calendar-days" Size="17"/>Goal date<strong>@Date(plan.Current.Finish)</strong></div>
+                <div class="scheduleRow"><Icon Name="flag" Size="17"/>Time left<strong>@Math.Max(0,plan.Current.Finish.DayNumber - today.DayNumber) days</strong></div>
+                <div class="scheduleRow"><Icon Name="trending-down" Size="17"/>Weekly pace<strong>@Planner.Assess(plan.Goal, plan.Current).WeeklyKg.ToString("0.00") kg</strong></div>
+                <button class="link" @onclick='() => {if(tab == "Overview"){range="All"; caloriesChart=false; Navigate("My plan");}else Open("Adjustments");}'>@(tab == "Overview" ? "View my plan" : "Adjust strategy") <Icon Name="arrow-right" Size="16"/></button>
+                <img src="hills.svg" alt="">
+            </section>
+        </div>
+    }
+    @if (tab == "My plan")
+    {
+        <section class="panel">
+            <div class="spread"><h2>Weekly review</h2><button class="link" @onclick='() => Open("Adjustments")'>@StrategyName <Icon Name="settings-2" Size="17"/></button></div>
+            <p>@(Gap is double gap ? $"Your typical weigh-in is {Math.Abs(gap):0.00} kg {(gap > 0 ? "above" : "below")} the plan this week." : "Log weight on at least three separate days this week to review your trend.")</p>
+            @if (plan.LastReview is DateOnly reviewed)
+            { <p>Last review · @Date(reviewed)</p> }
+            <p>@plan.Goal.Age years · @plan.Goal.Sex · @Num(plan.Goal.Height) cm · Activity ×@plan.Goal.Activity · Estimated maintenance @Kcal((int)Math.Round(Planner.Maintenance(plan.Goal, LastWeight))) kcal/day</p>
+            @if (Planner.Assess(plan.Goal, plan.Current).WeeklyKg > 1)
+            { <p class="warn">This pace exceeds 1 kg a week. Consider a more gradual schedule.</p> }
+            @foreach (var revision in plan.Revisions.AsEnumerable().Reverse())
+            { <p>@Date(revision.Date) · @Strategies[(int)revision.Strategy] · Finish @Date(revision.Finish)</p> }
+            <p>Original goal · @Num(plan.Goal.Target) kg by @Date(plan.Goal.Finish)</p>
+        </section>
+        <section class="panel"><h2>Weekly milestones</h2>
+            <div class="scroll"><table>
+                <thead><tr><th>Week ending</th><th>Planned weight</th><th>Weekly average</th><th>Average intake</th></tr></thead>
+                <tbody>
+                @foreach (var week in days.Skip(1).TakeWhile(d => d.Date <= plan.Current.Finish).Chunk(7))
+                {
+                    var end = week.Last();
+                    <tr><td>@Date(end.Date)</td><td>@end.Scheduled.ToString("0.0") kg</td>
+                    <td>@(end.Average is double avg ? $"{avg:0.0} kg" : "—")</td>
+                    <td>@(week.Average(d => d.Calories) is double intake ? $"{intake:N0} kcal" : "—")</td></tr>
+                }
+                </tbody>
+            </table></div>
+        </section>
+    }
+    else
+    {
+        @if (showHistory)
+        {
+            <section class="panel"><h2>Today</h2><p>Food @Kcal(day.Calories) kcal · Extra activity @Kcal(day.Activity) kcal · Weight @(day.Weight?.ToString("0.0") ?? "—") kg</p></section>
+        }
+        <section class="panel entries">
+            <div class="spread"><h2>@(showHistory ? "All entries" : "Recent entries")</h2>
+                @if (!showHistory) { <button class="link" @onclick='() => Navigate("Logbook")'>View all <Icon Name="arrow-right" Size="16"/></button> }
+            </div>
+            @foreach (var e in Entries.Take(showHistory ? limit : 5))
+            {
+                string type = e.Calories != null ? "Food" : e.Activity != null ? "Activity" : "Weight";
+                <button class="entry" @onclick="() => Log(e)">
+                    <span class="badge @(type == "Food" ? "orange" : type == "Activity" ? "purple" : "")"><Icon Name="@(type == "Food" ? "utensils" : type == "Activity" ? "footprints" : "weight")" Size="17"/></span>
+                    <strong>@(string.IsNullOrWhiteSpace(e.Label) ? type : e.Label)</strong>
+                    <span class="date">@DayLabel(e.Date,today) · @Time(e.Time)</span>
+                    <span class="amount">
+                        @if (e.Weight != null) { <span>@Num(e.Weight.Value) kg</span> }
+                        @if (e.Calories != null) { <span>@Kcal(e.Calories) kcal</span> }
+                        @if (e.Activity != null) { <span>@Kcal(e.Activity) kcal burned</span> }
+                    </span>
+                    <Icon Name="chevron-right" Size="17"/>
+                </button>
+            }
+            @if (!plan.Entries.Any()) { <p>No entries yet. Use Log entry to get started.</p> }
+            @if (showHistory && limit < plan.Entries.Count) { <button class="link" @onclick="() => limit += 30">Show more</button> }
+        </section>
+    }
+    <footer>Estimates for adults · @if (demo) { <span>Sample changes reset on reload.</span> }
+        else if (SignedIn) { <button @onclick="() => Run(LoadSession)">Refresh synced data</button> }
+        else { <span>Saved on this device</span> }
+        <button @onclick='() => Open("How it works")'>How it works</button>
+    </footer>
+</main>
+@if (popup != "")
+{
+    <dialog id="modal" @oncancel="Close">
+        <div class="spread"><h2>@(popup == "Account" && !SignedIn ? register ? "Create account" : "Sign in" : popup)</h2>
+            <button title="Close" aria-label="Close" @onclick="Close"><Icon Name="x"/></button>
+        </div>
+        @if (popup is "Log entry" or "Edit entry")
+        {
+            <form @onsubmit="() => SaveEntry()" @onsubmit:preventDefault>
+                @if (demo) { <p class="notice">Sample log only. Create your plan to save entries on this device.</p> }
+                <div class="fields">
+                    <label>Date<input type="date" required min="@plan.Goal.Start.ToString("yyyy-MM-dd")" max="@today.ToString("yyyy-MM-dd")" @bind="logDate"></label>
+                    <label>Time<input type="time" required @bind="logTime"></label>
+                </div>
+                <label>Note<input maxlength="80" placeholder="e.g. Breakfast or evening walk" @bind="label"></label>
+                <label>Food (kcal)<input type="number" min="0" max="50000" inputmode="numeric" placeholder="Optional" @bind="food" @bind:event="oninput"></label>
+                <label>Extra activity (kcal burned)<input type="number" min="0" max="20000" inputmode="numeric" placeholder="Optional" @bind="activity" @bind:event="oninput"></label>
+                <small>Only include activity beyond your usual activity level.</small>
+                <label>Weight (kg)<input type="number" min="25" max="600" step="0.01" inputmode="decimal" placeholder="Optional" @bind="weight" @bind:event="oninput"></label>
+                <button class="primary" disabled="@(busy || (weight == null && food == null && activity == null))">Save entry</button>
+                @if (popup == "Edit entry") { <button type="button" class="danger" @onclick='() => Open("Delete entry")'>Delete entry</button> }
+            </form>
+        }
+        else if (popup == "Delete entry")
+        {
+            <p>Remove this entry from @Date(draft.Date) at @Time(draft.Time)?</p>
+            <div class="actions"><button class="secondary" @onclick="() => Log(draft)">Cancel</button><button class="primary" disabled="@busy" @onclick="() => SaveEntry(true)">Delete</button></div>
+        }
+        else if (popup == "Create plan")
+        {
+            <form @onsubmit="Create" @onsubmit:preventDefault>
+                <p>@(SignedIn ? "Your plan will sync to your account." : "Your plan stays on this device. Sign in later to sync.")</p>
+                <div class="fields">
+                    <label>Age<input type="number" required min="18" max="120" @bind="age" @bind:event="oninput" @bind:after="Preview" placeholder="Years"></label>
+                    <label>Sex<select @bind="sex" @bind:after="Preview"><option>Female</option><option>Male</option></select></label>
+                    <label>Height (cm)<input type="number" required min="100" max="250" step="0.1" @bind="height" @bind:event="oninput" @bind:after="Preview"></label>
+                    <label>Weight (kg)<input type="number" required min="25" max="600" step="0.1" @bind="startWeight" @bind:event="oninput" @bind:after="Preview"></label>
+                    <label>Goal (kg)<input type="number" required min="25" step="0.1" @bind="goalWeight" @bind:event="oninput" @bind:after="Preview"></label>
+                    <label>Goal date<input type="date" required @bind="finish" @bind:after="Preview"></label>
+                </div>
+                <label>Usual activity<select @bind="level" @bind:after="Preview">
+                    <option value="1.4">Mostly sedentary</option><option value="1.6">Lightly active</option>
+                    <option value="1.8">Active</option><option value="2">Very active</option>
+                </select></label>
+                <label>Weekly adjustments<select @bind="strategy">
+                    @foreach (var s in Enum.GetValues<Strategy>()) { <option value="@s">@Strategies[(int)s]</option> }
+                </select></label>
+                @if (issue != "") { <p class="warn">@issue</p> }
+                @if (preview is { } check)
+                {
+                    <div class="summary">
+                        <strong>@check.WeeklyKg.ToString("0.00") kg/week · @check.WeeklyPercent.ToString("0.00")% per week</strong>
+                        <p>Maintenance @Kcal(check.Maintenance) kcal/day</p>
+                        @if (check.Budget != null) { <p>Starting recommendation @Kcal(check.Budget) kcal/day</p> }
+                        <div class="warn"><Warnings Check="check"/></div>
+                        @if (check.Alternative is DateOnly date)
+                        { <button class="link" type="button" @onclick="() => {finish=date; Preview();}">Use @Date(date)</button> }
+                    </div>
+                    @if (check.TrackingOnly && !check.Impossible)
+                    { <label class="choice"><input type="checkbox" @bind="acknowledged">I understand the risks and want to track this date without calorie targets.</label> }
+                }
+                <label class="choice"><input type="checkbox" required @bind="eligible">I am an adult and I am not pregnant or breastfeeding.</label>
+                <button class="primary" disabled="@(busy || !eligible || preview == null || preview.Impossible || (preview.TrackingOnly && !acknowledged))">Create plan</button>
+            </form>
+        }
+        else if (popup == "Adjustments")
+        {
+            <p>Review the last seven days after at least three days with weigh-ins. Feasible changes apply automatically each week. A date change always needs your approval.</p>
+            @foreach (var s in Enum.GetValues<Strategy>())
+            {
+                var example = Adjustments.Preview(plan, today, s);
+                <button class="option @(strategy == s ? "chosen" : "")" @onclick="() => strategy=s">
+                    <strong>@Strategies[(int)s]</strong>
+                    <small>@(s == Strategy.Remaining ? "Spread the difference across the days left." :
+                        s == Strategy.Week ? "Rejoin the curve in the next seven days, up to maintenance." :
+                        "Keep the pace and suggest an earlier or later finish.")</small>
+                    @if (example != null) { <small>Projected finish · @Date(example.Revision.Finish)</small> }
+                </button>
+            }
+            <button class="primary full" disabled="@busy" @onclick="() => Change(new(plan.Version, Strategy:strategy))">Save preference</button>
+        }
+        else if (popup == "Account")
+        {
+            @if (SignedIn)
+            {
+                <p>Signed in as @email</p>
+                <p>The local plan stays separate. Sign out to return to it.</p>
+                <button class="primary full" disabled="@busy" @onclick="SignOut">Sign out</button>
+            }
+            else
+            {
+                <form @onsubmit="SignIn" @onsubmit:preventDefault>
+                    <p>Sync across devices with an account. Your local history stays on this device unless you choose to copy it.</p>
+                    @if (android) { <label>Trusted OpenWeightLoss server<input type="url" required placeholder="https://your-server" @bind="server"></label> }
+                    <label>Email<input required type="email" autocomplete="username" @bind="username"></label>
+                    <label>Password<input required type="password" minlength="10" maxlength="256" placeholder="At least 10 characters" autocomplete="@(register ? "new-password" : "current-password")" @bind="password"></label>
+                    <button class="primary" disabled="@busy">@(register ? "Create account" : "Sign in")</button>
+                    <button class="link" type="button" @onclick='() => {register = !register; error = ""; }'>@(register ? "Already registered? Sign in" : "Create an account")</button>
+                </form>
+            }
+        }
+        else if (popup == "Import")
+        {
+            <p>Copy your local plan and @local?.Entries.Count entries into this empty account? The local copy will stay on this device. Future edits while signed in will sync to your account.</p>
+            <button class="primary full" disabled="@busy" @onclick="Upload">Copy to account</button>
+            <button class="link full" @onclick='() => Open("Create plan")'>Create a separate plan</button>
+        }
+        else if (popup == "How it works")
+        {
+            <p>The planner estimates resting calories with the Mifflin–St Jeor equation, applies your usual activity level and uses an approximate 7,700 kcal per kg. These are estimates, not medical advice.</p>
+            <p>Food and extra activity affect the estimated weight line. Missing food days assume the planned deficit. A partial food log can skew the estimate. Record each meal separately.</p>
+            <p>Each day's latest weight feeds a seven-day average. The weekly review uses the median gap from the corresponding plan dates and ignores differences below 0.25% of trend weight.</p>
+            <p>The planner flags loss above 2% per week and withholds budgets at or below 1,200 kcal. These screening limits cannot establish whether an individual plan is safe.</p>
+            <p>Dates and the original schedule stay visible under My plan. Local storage is specific to this browser or app and is lost if you clear its data.</p>
+        }
+        @if (error != "") { <p class="warn" role="alert">@error</p> }
+    </dialog>
+}
