@@ -195,7 +195,7 @@
                 <button class="entry" @onclick="() => Log(e)">
                     <span class="badge @(type == "Food" ? "orange" : type == "Activity" ? "purple" : "")"><Icon Name="@(type == "Food" ? "utensils" : type == "Activity" ? "footprints" : "weight")" Size="17"/></span>
                     <strong>@(string.IsNullOrWhiteSpace(e.Label) ? type : e.Label)</strong>
-                    <span class="date">@DayLabel(e.Date,today) · @Time(e.Time)</span>
+                    <span class="date">@DayLabel(e.Date,today) · @Time(e.Time)@(e.HealthKind != null ? " · Health Connect" : "")</span>
                     <span class="amount">
                         @if (e.Weight != null) { <span>@Num(e.Weight.Value) kg</span> }
                         @if (e.Calories != null) { <span>@Kcal(e.Calories) kcal</span> }
@@ -253,6 +253,19 @@
                 <button class="primary" disabled="@(busy || (activity == null && (minutes != null || weight == null && food == null)))">Save entry</button>
                 @if (popup == "Edit entry") { <button type="button" class="danger" @onclick='() => Open("Delete entry")'>Delete entry</button> }
             </form>
+        }
+        else if (popup == "Imported entry")
+        {
+            <p><strong>@draft.Label</strong> · @Date(draft.Date) · @Time(draft.Time)</p>
+            @if (draft.Weight != null) { <p>@Num(draft.Weight.Value) kg</p> }
+            @if (draft.Calories != null) { <p>@Kcal(draft.Calories) kcal</p> }
+            @if (draft.Activity != null)
+            {
+                <p>@draft.DurationMinutes min · @Kcal(draft.TotalBurned) @(draft.HealthKind == "Active" ? "active" : "total") kcal</p>
+                <p class="summary">@Kcal(draft.Activity) extra kcal after the usual activity adjustment</p>
+            }
+            <p>Edit this record in the source app. Deleting it here only removes it from this plan and prevents reimport.</p>
+            <button class="danger full" @onclick='() => Open("Delete entry")'>Delete entry</button>
         }
         else if (popup == "Delete entry")
         {
@@ -315,6 +328,10 @@
                 }
             </div>
             <small>Your theme is saved on this device for both light and dark modes.</small>
+            @if (android)
+            {
+                <button class="secondary full" disabled="@busy" @onclick="OpenHealth"><Icon Name="activity"/>Health Connect</button>
+            }
             <h3 class="adjustments">Weekly adjustments</h3>
             <p>After three days of weigh-ins, the planner can adjust your schedule each week. Goal date changes always need your approval.</p>
             @foreach (var s in Enum.GetValues<Strategy>())
@@ -332,6 +349,32 @@
             { <button class="primary full" @onclick="Close">Done</button> }
             else
             { <button class="primary full" disabled="@busy" @onclick="() => Change(new(plan.Version, Strategy:strategy))">Save strategy</button> }
+        }
+        else if (popup == "Health Connect")
+        {
+            @if (!healthAvailable) { <p>Health Connect requires Android 14 or newer and a supported device.</p> }
+            else if (demo) { <p>Create a plan before connecting. Sample data stays separate.</p> }
+            else
+            {
+                <div class="syncPanel">
+                    <p>Choose what to sync for this plan over the last 30 days. In Samsung Health, allow the same data types in Health Connect.</p>
+                    <strong>Import into the logbook</strong>
+                    <label class="choice"><input type="checkbox" @bind="options.Weight"/>Weight measurements</label>
+                    <label class="choice"><input type="checkbox" @bind="options.Meal"/>Meals and calories</label>
+                    <label class="choice"><input type="checkbox" @bind="options.Workout"/>Workouts and calories burned</label>
+                    <small>Only workouts with matching energy records count. We subtract your usual expenditure and account for whether the source reports total or active calories.</small>
+                    <strong>Send to Health Connect</strong>
+                    <label class="choice"><input type="checkbox" @bind="options.SendWeight"/>Logged weights</label>
+                    <label class="choice"><input type="checkbox" @bind="options.SendMeal"/>Logged food calories</label>
+                    <small>Other authorized apps can read exported data. Imports are included in your local backups. Approve computer sharing separately under Sync devices.</small>
+                    <label class="choice"><input type="checkbox" @bind="options.Automatic"/>Sync on open and after changes</label>
+                    @if (healthMessage != "") { <small role="status">@healthMessage</small> }
+                    <button class="primary" disabled="@(busy || !options.Enabled)" @onclick="() => ConfigureHealth()">Save and sync</button>
+                    <button class="link" disabled="@busy" @onclick='() => Run(async () => await CallJs("openweightloss.health.manage"))'>Manage Android permissions</button>
+                    @if (health.Enabled)
+                    { <button class="danger" disabled="@busy" @onclick="() => ConfigureHealth(true)">Disconnect</button> }
+                </div>
+            }
         }
         else if (popup == "Sync devices")
         {
@@ -410,6 +453,11 @@
             @if (sync.Paired)
             {
                 <strong>@sync.Status</strong>
+                @if (android && (sync.ShareHealth || plan.Entries.Any(e => e.HealthKind != null)))
+                {
+                    <label class="choice"><input type="checkbox" checked="@sync.ShareHealth" @onchange='e => SyncAction("shareHealth",e.Value)'/>Allow sharing this plan, including Health Connect entries, with this computer</label>
+                    <small>Turning this off pauses plan sync while imported entries are present. Existing computer copies remain.</small>
+                }
                 @if (sync.Last != "") { <small>Last sync · @sync.Last</small> }
                 @if (android) { <p>Phone address · @sync.Address</p> }
                 <button class="primary" disabled="@busy" @onclick='() => SyncAction("syncNow")'>Sync now</button>
@@ -438,6 +486,7 @@
                 { <button class="primary" disabled="@busy" @onclick='() => SyncAction("generate")'>Pair Android phone</button> }
             }
             @if (sync.Detail != "") { <small role="status">@sync.Detail</small> }
+            @if (android) { <button class="secondary" disabled="@busy" @onclick="OpenHealth"><Icon Name="activity"/>Health Connect</button> }
             @if (sync.Paired) { <button class="link" @onclick="() => forget = true">Forget device</button> }
             <section>
                 <strong>Local backup</strong>

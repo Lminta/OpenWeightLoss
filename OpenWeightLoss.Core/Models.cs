@@ -12,6 +12,8 @@ public record Entry(DateOnly Date, double? Weight, int? Calories, int? Activity 
     string? Label = null, TimeOnly Time = default)
 {
     public Guid Id { get; init; } = Guid.NewGuid();
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? HealthKind { get; init; }
     // Activity remains the net amount used by the planner and older clients.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? DurationMinutes { get; init; }

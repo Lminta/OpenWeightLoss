@@ -7,7 +7,7 @@ namespace OpenWeightLoss.Web;
 public partial class App
 {
     public sealed record LinkState(string Status, string Detail, bool Paired, bool Backup,
-        string Last, string Qr, string Code, string Origin, string Address);
+        string Last, string Qr, string Code, string Origin, string Address, bool ShareHealth = false);
     LinkState sync = new("Sync devices","",false,false,"","","","","");
     string ip = "", mode = "";
     bool forget, confirmMerge;

@@ -12,6 +12,7 @@ public final class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
     private WebView web;
     private PhoneBridge bridge;
+    private HealthBridge health;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -34,6 +35,7 @@ public final class MainActivity extends Activity {
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         bridge = new PhoneBridge(this,web);
         web.addJavascriptInterface(bridge,"OwlAndroid");
+        if (android.os.Build.VERSION.SDK_INT >= 34) health = new HealthBridge(this,web);
         web.setWebChromeClient(new WebChromeClient());
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
@@ -70,7 +72,8 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onResume() { super.onResume(); bridge.resume(); }
     @Override public void onRequestPermissionsResult(int request, String[] names, int[] result) {
-        bridge.permissions(result);
+        if (request == HealthBridge.REQUEST && health != null) health.permissionsResult();
+        else bridge.permissions(result);
     }
     @Override protected void onActivityResult(int request, int result, android.content.Intent data) {
         bridge.result(request,result == RESULT_OK ? data : null);
@@ -80,6 +83,7 @@ public final class MainActivity extends Activity {
         super.onPause();
     }
     @Override protected void onDestroy() {
+        if (health != null) health.close();
         bridge.destroy();
         web.destroy();
         super.onDestroy();

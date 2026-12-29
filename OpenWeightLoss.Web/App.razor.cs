@@ -86,6 +86,8 @@ public partial class App
             var json = await Js.InvokeAsync<string>("openweightloss.sync.start", DotNetObjectReference.Create(this));
             if (json != "") local = JsonSerializer.Deserialize<Plan>(json);
             await UseLocal();
+            healthAvailable = android && await Js.InvokeAsync<bool>("openweightloss.health.available");
+            await LoadHealth();
         }
         catch (Exception ex) { error = "Couldn't open your plan. " + ex.Message; }
     }
@@ -119,9 +121,9 @@ public partial class App
         Display(local);
     }
 
-    async Task SaveLocal(Plan updated)
+    async Task SaveLocal(Plan updated, bool fromHealth = false)
     {
-        await CallJs("openweightloss.sync.save", JsonSerializer.Serialize(updated), local?.Version.ToString() ?? "");
+        await CallJs("openweightloss.sync.save", JsonSerializer.Serialize(updated), local?.Version.ToString() ?? "", fromHealth);
         local = updated;
     }
 
@@ -179,7 +181,7 @@ public partial class App
         minutes = draft.DurationMinutes;
         showMeal = entry == null ? !workout : draft.Calories.HasValue;
         showActivity = entry == null ? workout : draft.Activity.HasValue;
-        Open(entry != null ? "Edit entry" : workout ? "Log activity" : "Log meal");
+        Open(draft.HealthKind != null ? "Imported entry" : entry != null ? "Edit entry" : workout ? "Log activity" : "Log meal");
     }
 
     void Preview()

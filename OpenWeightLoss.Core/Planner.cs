@@ -76,7 +76,7 @@ public static class Planner
         return new() { Goal = g, Entries = [new(g.Start, g.Weight, null)] };
     }
 
-    public static Entry AdjustActivity(Plan plan, Entry entry, int total, int minutes)
+    public static Entry AdjustActivity(Plan plan, Entry entry, int total, int minutes, bool activeOnly = false)
     {
         if (minutes is < 1 or > 1440 || total is < 0 or > 20000)
             throw new ArgumentException("Enter 1–1,440 minutes and 0–20,000 kcal.");
@@ -84,7 +84,9 @@ public static class Planner
             .Where(e => e.Id != entry.Id && e.Weight.HasValue &&
                 (e.Date < entry.Date || e.Date == entry.Date && e.Time <= entry.Time))
             .MaxBy(e => (e.Date, e.Time))?.Weight ?? plan.Goal.Weight;
-        var usual = Rounded(Maintenance(plan.Goal, kg) * minutes / 1440);
+        var daily = Maintenance(plan.Goal, kg);
+        if (activeOnly) daily -= Resting(plan.Goal, kg);
+        var usual = Rounded(daily * minutes / 1440);
         return entry with { Activity = Math.Max(0, total - usual), TotalBurned = total, DurationMinutes = minutes };
     }
 

@@ -1,3 +1,4 @@
+import { scheduleHealth } from './health.js';
 import qrcode from './vendor/qrcode.js';
 import {identity,derive,packet,random,Challenges} from './pairing.js';
 import {LocalLink,endpoint} from './lan.js';
@@ -13,13 +14,13 @@ const state = () => store.state;
 const version = json => json ? JSON.parse(json).Version : '';
 const peer = () => state().peer || draft;
 const invoke = (name,...data) => app.invokeMethodAsync(name,...data);
-const disconnected = {peer:null,base:'',pending:null,last:0,ack:'',remoteId:''};
+const disconnected = {shareHealth:false,peer:null,base:'',pending:null,last:0,ack:'',remoteId:''};
 
 function notify(next = status, reason = detail) {
     status = next;
     detail = reason;
     return invoke('SyncStatus',{
-        status,detail,paired:!!state().peer,backup:!!state().backup,
+        status,detail,shareHealth:!!state().shareHealth,paired:!!state().peer,backup:!!state().backup,
         last:state().last ? new Date(state().last).toLocaleString() : '',
         qr:draft?.qr || '', code:draft?.code || '', origin:draft?.origin || '',
         address:native ? native.address() : address
@@ -111,6 +112,10 @@ async function receive(body) {
     challenges.consume(nonce);
     const msg = await packet(s.peer.key,nonce,id,'request',data,true);
     if (s !== state() || (s.remoteId && s.remoteId !== msg.device)) throw Error('Device changed.');
+    if (!s.shareHealth && s.plan && JSON.parse(s.plan).Entries.some(e => e.HealthKind)) {
+        await notify(waiting,'Allow sharing Health Connect entries below to sync this plan.');
+        return packet(s.peer.key,nonce,id,'response',{blocked:true});
+    }
     let result;
     lastContact = Date.now();
     if (msg.op === 'read') {
@@ -126,6 +131,7 @@ async function receive(body) {
         await store.update({plan:msg.plan,ack:version(msg.plan),last:Date.now(),remoteId:msg.device,
             backup:msg.backup && s.plan ? s.plan : s.backup},s);
         await invoke('Received',msg.plan);
+        scheduleHealth(app);
         await notify(current,'');
         result = {ok:true};
     } else result = {ok:false};
@@ -155,6 +161,7 @@ async function synchronize() {
     }
     const clean = !s.pending && s.plan === s.base;
     const remote = await request(s.peer,{op:'read',device:s.device,known:version(s.base),clean});
+    if (remote.blocked) return notify(waiting,'Approve sharing Health Connect entries on your phone to sync this plan.');
     if (state() !== s || (s.remoteId && remote.device !== s.remoteId)) return;
     if (!await invoke('CanMerge')) return;
     if (clean && remote.version === version(s.base) && remote.ack === remote.version) {
@@ -240,6 +247,8 @@ async function start(reference) {
     localStorage.removeItem('server');
     address = state().peer?.address || '';
     if (native) {
+        document.addEventListener('visibilitychange',()=>scheduleHealth(app));
+        scheduleHealth(app);
         window.owlReceive = (id,body) => receive(body).then(
             value => native.reply(id,value), () => native.reply(id,''));
         window.owlScan = text => scanned(text).catch(()=>notify(status,'Invalid or expired QR code. Please try again.'));
@@ -263,9 +272,14 @@ async function start(reference) {
 }
 export const sync = {
     start,generate,approve,forget,syncNow,connect,restore,
-    async save(plan,expected) {
+    async shareHealth(allowed) {
+        await store.update({shareHealth:allowed});
+        await notify(waiting,'');
+    },
+    async save(plan,expected,fromHealth = false) {
         if (version(state().plan) !== expected) throw Error('Plan changed. Reload before saving.');
         await store.update({plan});
+        if (!fromHealth) scheduleHealth(app);
         if (state().peer) {
             await notify(waiting,'');
             if (!native) setTimeout(syncNow,250);

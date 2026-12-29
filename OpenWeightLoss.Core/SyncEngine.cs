@@ -24,6 +24,13 @@ public static class SyncEngine
             if (entry == null || entry.Id == Guid.Empty || !ids.Add(entry.Id) ||
                 (entry.Weight == null && entry.Calories == null && entry.Activity == null))
                 throw new ArgumentException("Missing or duplicate entry.");
+            if (entry.HealthKind != null && !(entry.HealthKind switch
+            {
+                "Meal" => entry.Calories.HasValue && entry.Weight == null && entry.Activity == null,
+                "Weight" => entry.Weight.HasValue && entry.Calories == null && entry.Activity == null,
+                "Total" or "Active" => entry.DurationMinutes.HasValue && entry.Calories == null && entry.Weight == null,
+                _ => false
+            })) throw new ArgumentException("Invalid Health Connect entry.");
             check.Entries.Clear();
             Planner.Record(check, entry, today);
         }
@@ -63,7 +70,7 @@ public static class SyncEngine
     static string Describe(Entry? e) => e == null ? "Deleted" :
         string.Join(" · ", new[] { $"{e.Date:MMM d, yyyy} {e.Time:HH:mm}", e.Label,
             e.Weight is double w ? $"{w:g} kg" : null, e.Calories is int c ? $"{c} kcal" : null,
-            e.DurationMinutes is int minutes ? $"{minutes} min · {e.TotalBurned} kcal total" : null,
+            e.DurationMinutes is int minutes ? $"{minutes} min · {e.TotalBurned} kcal {(e.HealthKind == "Active" ? "active" : "total")}" : null,
             e.Activity is int a ? $"{a} extra kcal" : null }.Where(x => !string.IsNullOrEmpty(x)));
 
     // The browser is the coordinator. Choices are valid only for the two versions shown.

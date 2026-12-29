@@ -1,3 +1,4 @@
+import { health } from './health.js';
 import { sync } from './sync.js';
 import { ChartWindow, bindNavigation } from './chart-navigation.js';
 
@@ -78,7 +79,7 @@ document.addEventListener('visibilitychange', () => {
     if (!document.hidden && opened !== localDate() && !document.querySelector('dialog')) location.reload();
 });
 window.openweightloss = {
-    sync,
+    health, sync,
     init: () => [opened, apk ? 'apk' : 'web', root.dataset.theme, root.dataset.palette],
     theme(value, palette) {
         root.dataset.theme = value;

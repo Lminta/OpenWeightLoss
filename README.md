@@ -29,6 +29,18 @@ Build from Linux with JDK 17, Python 3, curl, sha256sum, Android platform 36 and
 
 The output is `OpenWeightLoss.Android/bin/OpenWeightLoss.apk`. This is a debug-signed build for testing. The script uses `~/.android/debug.keystore` by default. Set `OPENWEIGHTLOSS_DEBUG_KEY` to reuse a specific debug key. Updates require the same signing key. Use your own release signing and a higher version code for distribution.
 
+## Health Connect on Android 14+
+
+Create a plan and open **Settings → Health Connect**. Select the data types you want and choose **Save and sync**. Approve the requested Android permissions. In Samsung Health or another provider, enable the corresponding Health Connect permissions. Samsung Health must write the data you want to import and read the types you want it to receive. See [Samsung’s integration guide](https://developer.samsung.com/health/health-connect-faq.html).
+
+- Import weight, nutrition energy and workouts. No steps, routes or background health access are requested. The app reads the last 30 calendar days, starting no earlier than your plan. Automatic sync runs while the app is open after launch, foregrounding or a saved change. Reopen Health Connect and press **Save and sync** for a manual refresh.
+- Workouts need same-source calorie intervals contained within the session. The planner uses total calories if available and subtracts estimated usual expenditure for that duration. For active calories, it subtracts only the non-resting portion of usual expenditure. Extra energy is floored at zero. Overlapping sessions are counted once. Daily totals and workouts without matching energy are skipped. Avoid manually logging the same workout or enabling multiple providers for the same meals.
+- Imports are identified by source and record ID. Edit them in the source app. Removing an imported entry locally hides it from future imports for this plan. A successful refresh reconciles source changes and removals within the window. Revoking a category leaves previous imports intact.
+- Optional exports send logged weights and food kcal in the same window, including desktop edits. They exclude imported entries, notes and workouts. Changes use stable client IDs and higher versions. Removing an exported entry in the logbook also removes the app’s corresponding Health Connect record on the next enabled sync.
+- Imports are included in private JSON backups. For a plan with imports, Wi-Fi sync pauses until you allow sharing under **Sync devices** on Android. Update both devices before pairing. **Disconnect** disables health sync for this plan. Use **Manage Android permissions** to revoke access and Health Connect to remove previously exported data.
+
+The native bridge uses Android’s platform APIs. Earlier Android versions retain offline planning and Wi-Fi sync. For Google Play distribution complete the [Health Connect permissions and privacy declarations](https://developer.android.com/health-and-fitness/health-connect/get-started).
+
 ## Sync a computer and Android phone
 
 1. Open both apps on the same Wi-Fi network. The computer can use Ethernet on the same LAN. Both devices must be able to reach each other. Guest Wi-Fi may block this.
@@ -82,6 +94,8 @@ The second command compares all 365 ideal daily values against the original work
 Run the chart, addressing and encryption tests with Node.js 24 using `node --test OpenWeightLoss.Tests/*.test.mjs`.
 
 After building the APK, run `node OpenWeightLoss.Tests/device-sync.cjs` from the repository root with Playwright available to Node, `unzip`, JDK 17 and Chromium. Override `CHROMIUM` if needed. Set `OWL_BROWSER=firefox` or `OWL_BROWSER=webkit` for the corresponding Playwright engine. The harness serves the published APK assets on loopback, emulates the Android WebView bridge, decodes the QR using ZXing and runs the Java listener. It uses two isolated profiles and synthetic plans on ports 42761 and 42762.
+
+Run `OWL_HEALTH=1 node OpenWeightLoss.Tests/device-sync.cjs` to exercise the packaged UI with a simulated Android Health Connect bridge. On a real Android 14+ phone verify permission denial, partial grants, source edits and deletion, export units, and Samsung Health workout matching with test records.
 
 Before release, test the signed APK on physical Android with Chrome, Edge, Firefox and Safari using the real HTTPS site. Check camera approval and denial, mDNS and manual IP after reconnecting, local permissions, foreground and background transitions, the temporary tab, offline Wi-Fi with internet disconnected, and backup restore through the Android document picker.
 

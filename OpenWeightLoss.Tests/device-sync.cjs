@@ -54,9 +54,24 @@ async function run(){
             }
             return java.stdin.write(body+'\n');
         });
-        await phone.addInitScript(()=>{
+        await phone.addInitScript(healthTest=>{
             window.OwlAndroid = {reply:window.answer,start(){},stop(){},address:()=> '192.168.1.10'};
-        });
+            if (healthTest) {
+                window.requests = [];
+                const date = new Date(Date.now()-86400000).toISOString().slice(0,10);
+                const base = {Source:'test',Date:date,Time:'12:00:00',Start:0,End:7200000,Label:null};
+                const samples = ['Weight','Meal','Workout','Total'].map((Kind,i)=>({
+                    ...base,Id:crypto.randomUUID(),Kind,Value:[82,456,0,500][i]
+                }));
+                window.OwlHealth = {
+                    sync(payload,ask) {
+                        window.requests.push(JSON.parse(payload));
+                        window.owlHealthResult(JSON.stringify({From:date,Read:['Weight','Meal','Workout'],
+                            Samples:samples,Sent:0,Denied:false}));
+                    }
+                };
+            }
+        },!!process.env.OWL_HEALTH);
         await pc.addInitScript(()=>{
             if (localStorage.seed) return;
             localStorage.seed='1';
@@ -86,6 +101,34 @@ async function run(){
         await check(pc,'Up to date');
         assert.deepEqual((await state(pc)).plan,(await state(phone)).plan);
         console.log('Migration, QR verification, first copy passed');
+        if (process.env.OWL_HEALTH) {
+            await click(phone,'Close');
+            await click(phone,'Settings');
+            await click(phone,'Health Connect');
+            for(const label of ['Weight measurements','Meals and calories','Workouts and calories burned','Logged weights','Logged food calories'])
+                await phone.getByLabel(label).check();
+            await click(phone,'Save and sync');
+            await phone.getByText(/3 added/).waitFor();
+            await click(phone,'Save and sync');
+            await phone.getByText(/0 added/).waitFor();
+            const requests = await phone.evaluate(()=>window.requests);
+            assert.equal(requests.length,2);
+            assert.equal(requests[1].entries.length,1);
+            assert(requests[1].options.Workout);
+            assert.equal((await state(phone)).plan.Entries.length,4);
+            await click(phone,'Close');
+            await click(phone,'Sync devices');
+            await click(pc,'Sync now');
+            await pc.getByText(/Approve sharing Health Connect/).waitFor();
+            assert.equal((await state(pc)).plan.Entries.length,1);
+            await phone.getByLabel(/Allow sharing this plan/).check();
+            await click(pc,'Sync now');
+            await check(pc,'Up to date');
+            assert.equal((await state(pc)).plan.Entries.length,4);
+            assert.deepEqual((await state(pc)).plan,(await state(phone)).plan);
+            console.log('Health import, duplicate prevention, export filtering and sharing consent passed');
+            return;
+        }
         connected = false;
         async function log(page,label) {
             await click(page,'Close');
